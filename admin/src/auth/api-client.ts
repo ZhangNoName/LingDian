@@ -1,5 +1,6 @@
 import { adminSession } from './session'
 import { readApiEnvelope } from './api-response'
+import { reportAdminHttpFailure } from '../logging/reporter'
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? '/api'
 
@@ -28,6 +29,11 @@ async function requestWithRecovery<T>(path: string, init: RequestInit, canRefres
     const refreshed = await adminSession.refresh()
     if (!refreshed) throw new Error('请先登录')
     return requestWithRecovery<T>(path, init, false)
+  }
+
+  const route = path.split('?', 1)[0] ?? ''
+  if (!/^\/admin\/(monitoring|error-events|alerts|system-logs)(?:\/|$)/.test(route)) {
+    reportAdminHttpFailure(response)
   }
 
   return readApiEnvelope<T>(response)

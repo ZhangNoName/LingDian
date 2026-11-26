@@ -231,22 +231,39 @@ render_blackbox_targets() {
 }
 
 render_alertmanager() {
-  local webhook_url receiver
+  local webhook_url collector_url collector_token receiver
   webhook_url="$(env_value ALERT_WEBHOOK_URL)"
+  collector_url="$(env_value OBSERVABILITY_ALERT_WEBHOOK_URL)"
+  collector_token="$(env_value OBSERVABILITY_ALERT_TOKEN)"
   receiver='local'
   if [[ -n "$webhook_url" ]]; then
     [[ "$webhook_url" =~ ^https://[^[:space:]]+$ ]] || fail 'ALERT_WEBHOOK_URL 必须为空或绝对 HTTPS URL'
     receiver='webhook'
   fi
+  if [[ -n "$collector_url" || -n "$collector_token" ]]; then
+    [[ "$collector_url" =~ ^https://[^[:space:]@?#]+/v1/alertmanager$ ]] ||
+      fail 'OBSERVABILITY_ALERT_WEBHOOK_URL 必须是以 /v1/alertmanager 结尾的 HTTPS URL'
+    [[ "$collector_token" =~ ^[a-zA-Z0-9_-]{32,128}$ ]] ||
+      fail 'OBSERVABILITY_ALERT_TOKEN 需要独立观测服务的告警密钥'
+    receiver='webhook'
+  fi
 
+  printf '%s' "$collector_token" > "$GENERATED_DIR/alertmanager-observability-token"
   {
     printf 'global:\n  resolve_timeout: 5m\n\n'
     printf 'route:\n  receiver: %s\n' "$receiver"
     printf '  group_by: [alertname, cluster, severity]\n  group_wait: 30s\n  group_interval: 5m\n  repeat_interval: 4h\n'
     printf '  routes:\n    - matchers:\n        - severity="critical"\n      repeat_interval: 30m\n\n'
     printf 'receivers:\n  - name: local\n'
-    if [[ -n "$webhook_url" ]]; then
-      printf '  - name: webhook\n    webhook_configs:\n      - url: %s\n        send_resolved: true\n        max_alerts: 20\n' "$(yaml_quote "$webhook_url")"
+    if [[ "$receiver" == webhook ]]; then
+      printf '  - name: webhook\n    webhook_configs:\n'
+      if [[ -n "$webhook_url" ]]; then
+        printf '      - url: %s\n        send_resolved: true\n        max_alerts: 20\n' "$(yaml_quote "$webhook_url")"
+      fi
+      if [[ -n "$collector_url" ]]; then
+        printf '      - url: %s\n        send_resolved: true\n        max_alerts: 100\n' "$(yaml_quote "$collector_url")"
+        printf '        http_config:\n          follow_redirects: false\n          authorization:\n            type: Bearer\n            credentials_file: /etc/alertmanager/observability-token\n'
+      fi
     fi
     printf '\ninhibit_rules:\n  - source_matchers:\n      - severity="critical"\n    target_matchers:\n      - severity="warning"\n    equal: [alertname, instance]\n'
   } > "$GENERATED_DIR/alertmanager.yml"
@@ -271,6 +288,7 @@ prepare_generated_config() {
   # make them traversable to other host users.
   chmod 644 \
     "$GENERATED_DIR/grafana-admin-password" \
+    "$GENERATED_DIR/alertmanager-observability-token" \
     "$GENERATED_DIR/alertmanager.yml"
   chmod 644 "$GENERATED_DIR/blackbox-targets.yml"
 }
@@ -300,6 +318,7 @@ validate_configs() {
     --cap-drop ALL \
     --user 0:0 \
     -v "$GENERATED_DIR/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro" \
+    -v "$GENERATED_DIR/alertmanager-observability-token:/etc/alertmanager/observability-token:ro" \
     --entrypoint amtool \
     prom/alertmanager:v0.28.1@sha256:27c475db5fb156cab31d5c18a4251ac7ed567746a2483ff264516437a39b15ba \
     check-config /etc/alertmanager/alertmanager.yml

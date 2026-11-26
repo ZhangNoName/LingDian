@@ -7,8 +7,10 @@
     ]"
   >
     <div class="flex h-(--console-header-height) shrink-0 items-center gap-2.5 border-b border-sidebar-border text-foreground" :class="collapsed ? 'justify-center' : 'px-4'">
-      <div class="grid size-8 shrink-0 place-items-center rounded-md bg-primary text-xs font-semibold text-primary-foreground" aria-hidden="true">LD</div>
-      <span v-if="!collapsed" class="min-w-0 flex-1 truncate text-sm font-semibold">{{ english ? 'LingDian Console' : '零点管理后台' }}</span>
+      <BrandMark :src="brandMark" class="size-8 shrink-0">
+        <div class="grid size-8 shrink-0 place-items-center rounded-md bg-primary text-xs font-semibold text-primary-foreground" aria-hidden="true">LD</div>
+      </BrandMark>
+      <span v-if="!collapsed" class="min-w-0 flex-1 truncate text-sm font-semibold" :title="brandName">{{ brandName }}</span>
       <slot name="header-actions" />
     </div>
 
@@ -66,9 +68,11 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Button } from '@lingdian/console-ui/button'
+import { BrandMark } from '@lingdian/console-ui/branding'
 import { LogOut, UserRound } from '@lingdian/icons/web'
 import { navigationItems as configuredNavigation } from '@/config/navigation'
 import { useLocale } from '@/i18n/locale'
+import { brandingImageUrl, platformBranding, selectedStoreBranding } from '@/services/branding'
 import WarehouseNavigation from './WarehouseNavigation.vue'
 
 const props = withDefaults(defineProps<{
@@ -82,6 +86,9 @@ defineEmits<{ navigate: []; logout: []; expand: [] }>()
 
 const { locale } = useLocale()
 const english = computed(() => locale.value === 'en-US')
+const branding = computed(() => selectedStoreBranding.value ?? platformBranding.value)
+const brandName = computed(() => branding.value?.name ?? (english.value ? 'LingDian Console' : '零点管理后台'))
+const brandMark = computed(() => brandingImageUrl(branding.value?.hasStoreIcon ? branding.value.iconUrl : branding.value?.logoUrl))
 const englishLabels: Record<string, string> = {
   '/': 'Overview',
   '/stores': 'Store settings',

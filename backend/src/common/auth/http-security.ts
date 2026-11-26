@@ -1,4 +1,5 @@
 import { ConfigService } from '@nestjs/config';
+import { REQUEST_ID_HEADER } from '../observability/http-observability.middleware';
 
 export function refreshCookieOptions(config: ConfigService) {
   return {
@@ -16,6 +17,7 @@ export function corsOptions(env: NodeJS.ProcessEnv = process.env) {
     credentials: true,
     methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Authorization', 'Content-Type', 'X-Device-Id', 'X-Store-Id'],
+    exposedHeaders: [REQUEST_ID_HEADER],
   };
 }
 

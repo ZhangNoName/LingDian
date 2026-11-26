@@ -6,4 +6,9 @@ describe('system log query', () => {
     expect(buildSystemLogPath({ source: 'ADMIN_WEB', level: 'ERROR', page: 2, pageSize: 20 }))
       .toBe('/admin/system-logs?page=2&pageSize=20&source=ADMIN_WEB&level=ERROR')
   })
+
+  it('searches by a complete request ID', () => {
+    expect(buildSystemLogPath({ requestId: ' req:123 ', page: 1, pageSize: 20 }))
+      .toBe('/admin/system-logs?page=1&pageSize=20&requestId=req%3A123')
+  })
 })

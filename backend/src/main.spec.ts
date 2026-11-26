@@ -20,6 +20,7 @@ test('CORS accepts only explicitly configured browser origins and allows credent
 
   assert.equal(options.credentials, true);
   assert.deepEqual(options.allowedHeaders, ['Authorization', 'Content-Type', 'X-Device-Id', 'X-Store-Id']);
+  assert.deepEqual(options.exposedHeaders, ['X-Request-Id']);
   await assert.doesNotReject(() => resolveOrigin(options.origin, 'https://admin.example.test'));
   await assert.rejects(() => resolveOrigin(options.origin, 'https://untrusted.example.test'), /not allowed by CORS/i);
 });

@@ -1,4 +1,5 @@
 import {
+  Activity,
   ChevronDown,
   ChevronUp,
   CircleCheck,
@@ -11,12 +12,14 @@ import {
   Pencil,
   RefreshCw,
   Search,
+  Settings,
   Sun,
   UserRound,
   UsersRound,
 } from 'lucide-vue-next'
 
 export {
+  Activity,
   ChevronDown as ArrowDown,
   ChevronUp as ArrowUp,
   CircleCheck,
@@ -29,6 +32,7 @@ export {
   Moon,
   RefreshCw as Refresh,
   Search,
+  Settings,
   Sun as Sunny,
   UserRound as User,
   UsersRound as UserFilled,

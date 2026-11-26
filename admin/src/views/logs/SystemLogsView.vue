@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { Badge } from '@lingdian/console-ui/badge'
 import { Button } from '@lingdian/console-ui/button'
-import type { SystemLogPage, SystemLogQuery, SystemLogRecord } from '@lingdian/contracts'
+import { SYSTEM_LOG_REQUEST_ID_PATTERN, type SystemLogPage, type SystemLogQuery, type SystemLogRecord } from '@lingdian/contracts'
 import { View } from '@lingdian/icons/admin'
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import {
   SchemaTableActions,
   SchemaTablePage,
@@ -14,7 +15,12 @@ import { getSystemLogs } from '../../services/system-logs'
 import LogDetailDrawer from './LogDetailDrawer.vue'
 import { createLogColumns } from './log-columns'
 
-const query = reactive<SystemLogQuery>({ page: 1, pageSize: 20 })
+const requestId = useRoute().query.requestId
+const query = reactive<SystemLogQuery>({
+  page: 1,
+  pageSize: 20,
+  requestId: typeof requestId === 'string' && SYSTEM_LOG_REQUEST_ID_PATTERN.test(requestId) ? requestId : undefined,
+})
 const result = ref<SystemLogPage>({ items: [], total: 0, page: 1, pageSize: 20 })
 const loading = ref(false)
 const error = ref('')
@@ -52,8 +58,14 @@ function search() {
 }
 
 function resetFilters() {
-  Object.assign(query, { source: undefined, level: undefined, from: undefined, to: undefined, page: 1 })
+  Object.assign(query, { source: undefined, level: undefined, from: undefined, to: undefined, requestId: undefined, page: 1 })
   void load()
+}
+
+function showRelated(requestId: string) {
+  drawer.value = false
+  Object.assign(query, { source: undefined, level: undefined, from: undefined, to: undefined, requestId })
+  search()
 }
 
 function changePage(page: number) {
@@ -107,6 +119,6 @@ onMounted(load)
       </template>
     </SchemaTablePage>
 
-    <LogDetailDrawer v-model="drawer" :log="selected" />
+    <LogDetailDrawer v-model="drawer" :log="selected" @related="showRelated" />
   </div>
 </template>

@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@expo/vector-icons": "^15.1.1",
+    "@lingdian/common": "workspace:*",
     "@lingdian/contracts": "workspace:*",
     "@tanstack/react-query": "^5.108.4",
     "expo": "~55.0.32",

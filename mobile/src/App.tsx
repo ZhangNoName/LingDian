@@ -1,11 +1,13 @@
-import type { InboxUnreadStatus } from '@lingdian/contracts';
+import { setBrowserFavicon } from '@lingdian/common/utils';
+import type { BrandingConfig, InboxUnreadStatus } from '@lingdian/contracts';
 import { QueryClient, QueryClientProvider, focusManager, useQuery } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
+import { Image } from 'expo-image';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppState, BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AccountHome, Password } from './account';
-import { humanError, ApiError } from './api';
+import { apiBase, endpoint, humanError, ApiError, request } from './api';
 import { auth, availableWorkspaces, useAuth, workspaceLabel, type Workspace } from './auth';
 import { Accounts, AdminHome } from './admin';
 import { CartProvider } from './cart';
@@ -68,6 +70,21 @@ function Shell() {
   const store = workspace === 'merchant'
     ? authorizedStores?.find((item) => item.id === selectedStoreId) ?? authorizedStores?.[0]
     : undefined;
+  const brandingPath = workspace === 'user'
+    ? endpoint('/branding/store', { storeId: customerStoreId })
+    : store ? endpoint('/branding/store', { storeId: store.id }) : '/branding';
+  const { data: branding } = useQuery({
+    queryKey: ['public:branding', brandingPath],
+    queryFn: ({ signal }) => request<BrandingConfig>(brandingPath, { signal }),
+  });
+  const brandName = branding?.name ?? '零点';
+  const brandIcon = branding?.iconUrl ? `${apiBase}${branding.iconUrl}` : undefined;
+  const brandLogo = branding?.logoUrl ? `${apiBase}${branding.logoUrl}` : undefined;
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    document.title = brandName;
+    setBrowserFavicon(brandIcon);
+  }, [brandName, brandIcon]);
   const key = user ? `private:${user.sessionId}:${store?.id ?? ''}` : 'guest';
   const scopedNavigation: NavigationState = navigation.storeId === store?.id
     ? navigation
@@ -202,7 +219,8 @@ function Shell() {
     <StatusBar style="dark" />
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <CartProvider enabled={!restoring && !issue}>
-        <TopBar route={forced ? undefined : route} canNotify={inboxEnabled} count={count}
+        <TopBar route={forced ? undefined : route} canNotify={inboxEnabled} count={count} brandName={brandName}
+          brandMark={branding?.hasStoreIcon ? brandIcon : brandLogo}
           openWorkspace={forced || restoring || loggingOut || issue ? undefined : user ? () => setChooseWorkspace(true) : signIn} openStore={store && !route ? () => setChooseStore(true) : undefined}
           openInbox={() => openTab('inbox')} />
         {restoring ? <Loading label="正在恢复登录…" />
@@ -245,8 +263,9 @@ function Shell() {
   </WorkspaceContext.Provider>;
 }
 
-function TopBar({ route, canNotify, count, openWorkspace, openStore, openInbox }: {
-  route?: Route; canNotify: boolean; count: number; openWorkspace?: () => void; openStore?: () => void; openInbox: () => void;
+function TopBar({ route, canNotify, count, brandName, brandMark, openWorkspace, openStore, openInbox }: {
+  route?: Route; canNotify: boolean; count: number; brandName: string; brandMark?: string;
+  openWorkspace?: () => void; openStore?: () => void; openInbox: () => void;
 }) {
   const { back, user, workspace, store } = useWorkspace();
   return <View style={styles.top}>
@@ -256,8 +275,8 @@ function TopBar({ route, canNotify, count, openWorkspace, openStore, openInbox }
         <Text style={[styles.topTitle, layout.flex]} numberOfLines={1}>{routeTitle(route)}</Text>
       </> : <>
         <View style={styles.brand}>
-          <View style={styles.mark}><Icon name="time-outline" size={22} color={colors.white} /></View>
-          <Text style={styles.wordmark}>零点</Text>
+          <BrandMark key={brandMark} uri={brandMark} />
+          <Text style={styles.wordmark} numberOfLines={1}>{brandName}</Text>
         </View>
         {openStore && <Pressable accessibilityRole="button" accessibilityLabel={`切换门店，当前${store?.name ?? ''}`} onPress={openStore} style={[styles.role, styles.storeRole]}>
           <Icon name="storefront-outline" size={15} color={colors.primary} />
@@ -270,6 +289,12 @@ function TopBar({ route, canNotify, count, openWorkspace, openStore, openInbox }
       {canNotify && <IconButton label="站内消息" icon="notifications-outline" badge={count} onPress={openInbox} />}
     </View>
   </View>;
+}
+
+function BrandMark({ uri }: { uri?: string }) {
+  const [failed, setFailed] = useState(false);
+  if (uri && !failed) return <Image source={uri} style={styles.brandImage} contentFit="contain" onError={() => setFailed(true)} />;
+  return <View style={styles.mark}><Icon name="time-outline" size={22} color={colors.white} /></View>;
 }
 
 function Navigation({ tab, count, onChange }: { tab: Tab; count: number; onChange: (tab: Tab) => void }) {
@@ -310,9 +335,10 @@ const styles = StyleSheet.create({
   hidden: { display: 'none' },
   top: { backgroundColor: colors.canvas, borderBottomColor: colors.line, borderBottomWidth: StyleSheet.hairlineWidth },
   topInner: { flexDirection: 'row', alignItems: 'center', minHeight: 64, width: '100%', maxWidth: 700, alignSelf: 'center', paddingHorizontal: 18, gap: 8 },
-  brand: { marginRight: 'auto', flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
-  mark: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
-  wordmark: { color: colors.ink, fontSize: 20, lineHeight: 23, fontWeight: '800' },
+  brand: { marginRight: 'auto', flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1, minWidth: 46 },
+  brandImage: { width: 38, height: 38, flexShrink: 0 },
+  mark: { width: 38, height: 38, flexShrink: 0, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
+  wordmark: { color: colors.ink, fontSize: 20, lineHeight: 23, fontWeight: '800', flexShrink: 1 },
   topTitle: { color: colors.ink, fontWeight: '800', fontSize: 16 },
   role: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.lavender, borderRadius: 12, paddingHorizontal: 10, minHeight: 44, gap: 5, maxWidth: 130 },
   storeRole: { flexShrink: 1, minWidth: 44 },

@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
-import { IsIn, IsNotEmpty, IsObject, IsOptional, IsString, MaxLength } from 'class-validator';
-import type { SystemLogLevel, SystemLogSource } from '@lingdian/contracts';
+import { IsIn, IsNotEmpty, IsObject, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { SYSTEM_LOG_REQUEST_ID_PATTERN, type SystemLogLevel, type SystemLogSource } from '@lingdian/contracts';
 
 export class ClientLogEventDto {
   @IsIn(['MINIAPP', 'MERCHANT_WEB', 'ADMIN_WEB'])
@@ -18,6 +18,10 @@ export class ClientLogEventDto {
   @IsNotEmpty()
   @MaxLength(512)
   message!: string;
+
+  @IsOptional()
+  @Matches(SYSTEM_LOG_REQUEST_ID_PATTERN)
+  requestId?: string;
 
   @IsOptional()
   @IsObject()

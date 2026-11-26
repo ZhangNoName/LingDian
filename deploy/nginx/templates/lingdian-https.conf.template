@@ -44,6 +44,11 @@ server {
     error_log /var/log/lingdian/nginx/error.log warn;
 
     location ~* ^/api/metrics(?:/|$) { return 404; }
+    location ~ ^/api/merchant/stores/[^/]+/branding/icon$ {
+        client_max_body_size 4m;
+        proxy_pass http://127.0.0.1:__API_PORT__;
+        include /etc/nginx/snippets/lingdian-proxy.conf;
+    }
     location /api/ { proxy_pass http://127.0.0.1:__API_PORT__; include /etc/nginx/snippets/lingdian-proxy.conf; }
     location ^~ /uploads/products/ { proxy_pass http://127.0.0.1:__API_PORT__; include /etc/nginx/snippets/lingdian-proxy.conf; }
     location / { proxy_pass http://127.0.0.1:__MERCHANT_PORT__; include /etc/nginx/snippets/lingdian-proxy.conf; }
@@ -60,6 +65,11 @@ server {
     error_log /var/log/lingdian/nginx/error.log warn;
 
     location ~* ^/api/metrics(?:/|$) { return 404; }
+    location = /api/admin/branding {
+        client_max_body_size 7m;
+        proxy_pass http://127.0.0.1:__API_PORT__;
+        include /etc/nginx/snippets/lingdian-proxy.conf;
+    }
     location /api/ { proxy_pass http://127.0.0.1:__API_PORT__; include /etc/nginx/snippets/lingdian-proxy.conf; }
     location ^~ /uploads/products/ { proxy_pass http://127.0.0.1:__API_PORT__; include /etc/nginx/snippets/lingdian-proxy.conf; }
     location / { proxy_pass http://127.0.0.1:__ADMIN_PORT__; include /etc/nginx/snippets/lingdian-proxy.conf; }

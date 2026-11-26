@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
-import { IsDateString, IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
-import type { SystemLogLevel, SystemLogSource } from '@lingdian/contracts';
+import { IsDateString, IsIn, IsInt, IsOptional, Matches, Max, Min } from 'class-validator';
+import { SYSTEM_LOG_REQUEST_ID_PATTERN, type SystemLogLevel, type SystemLogSource } from '@lingdian/contracts';
 
 export class QuerySystemLogsDto {
   @IsOptional()
@@ -10,6 +10,10 @@ export class QuerySystemLogsDto {
   @IsOptional()
   @IsIn(['INFO', 'WARN', 'ERROR', 'FATAL'])
   level?: SystemLogLevel;
+
+  @IsOptional()
+  @Matches(SYSTEM_LOG_REQUEST_ID_PATTERN, { message: '请输入有效的请求 ID。' })
+  requestId?: string;
 
   @IsOptional()
   @IsDateString()

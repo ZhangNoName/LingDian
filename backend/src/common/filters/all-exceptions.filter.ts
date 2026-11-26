@@ -14,6 +14,7 @@ import {
 import { AppException } from '../exceptions/app.exception';
 import { SystemLogService } from '../../modules/system-log/system-log.service';
 import {
+  REQUEST_ID_HEADER,
   resolveRouteTemplate,
   type ObservableHttpRequest,
 } from '../observability/http-observability.middleware';
@@ -33,6 +34,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<{
+      getHeader?: (name: string) => string | number | string[] | undefined;
       status: (statusCode: number) => {
         json: (body: ErrorResponseBody) => void;
       };
@@ -46,8 +48,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const route = resolveRouteTemplate(request);
 
     if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
+      const requestId = response.getHeader?.(REQUEST_ID_HEADER);
       this.logger.error(
-        `${request.method} ${route}`,
+        `${request.method} ${route}${typeof requestId === 'string' ? ` [${requestId}]` : ''}`,
         exception instanceof Error ? exception.stack : JSON.stringify(exception),
       );
       void this.systemLogs?.record({
@@ -56,6 +59,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         category: 'HTTP',
         event: 'HTTP_REQUEST_FAILED',
         message: body.msg,
+        requestId: typeof requestId === 'string' ? requestId : undefined,
         method: request.method,
         path: route,
         statusCode: status,

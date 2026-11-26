@@ -240,8 +240,29 @@ model Store {
   productImageRequests ProductImageRequest[]
   inventoryItems      InventoryItem[]
   suppliers           Supplier[]
+  branding            StoreBranding?
 
   @@map("stores")
+}
+
+model PlatformBranding {
+  id          Int     @id
+  name        String? @db.VarChar(80)
+  logo        Bytes?  @db.MediumBlob
+  logoVersion String? @db.Char(64)
+  icon        Bytes?  @db.MediumBlob
+  iconVersion String? @db.Char(64)
+
+  @@map("platform_branding")
+}
+
+model StoreBranding {
+  storeId     String @id
+  icon        Bytes  @db.MediumBlob
+  iconVersion String @db.Char(64)
+  store       Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@map("store_branding")
 }
 
 // Quantities use thousandths of the item's fixed unit to avoid floating point drift.
@@ -1013,6 +1034,7 @@ model SystemLog {
 
   @@index([source, level, createdAt])
   @@index([event, createdAt])
+  @@index([requestId, createdAt])
   @@index([createdAt])
   @@map("system_logs")
 }

@@ -1,16 +1,21 @@
 import { merchantStore } from './merchant-store'
 import { merchantSession } from './session'
 import { apiUrl } from '../config/api'
+import { reportMerchantHttpFailure } from '../logging/reporter'
 
 export async function authenticatedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const request = normalizeInput(input)
   const storeId = merchantStore.selectedId.value
   const response = await fetch(request, requestInit(init, storeId))
-  if (response.status !== 401) return response
+  if (response.status !== 401) {
+    reportMerchantHttpFailure(response)
+    return response
+  }
 
   if (!(await merchantSession.refresh())) return response
 
   const retryResponse = await fetch(request, requestInit(init, storeId))
+  reportMerchantHttpFailure(retryResponse)
   if (retryResponse.status === 401) await merchantSession.handleUnauthorized()
   return retryResponse
 }

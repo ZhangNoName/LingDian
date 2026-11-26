@@ -1,7 +1,8 @@
-import { Injectable, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Injectable, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { Prisma, type SystemLog } from '@lingdian/db';
-import type { SystemLogCategory, SystemLogLevel, SystemLogPage, SystemLogRecord, SystemLogSource } from '@lingdian/contracts';
+import { SYSTEM_LOG_REQUEST_ID_PATTERN, type SystemLogCategory, type SystemLogLevel, type SystemLogPage, type SystemLogRecord, type SystemLogSource } from '@lingdian/contracts';
 import { PrismaService } from '../../prisma/prisma.service';
+import { ObservabilityClient } from './observability-client';
 
 const SECRET_KEY = /authorization|cookie|password|secret|token|credential/i;
 const MAX_VALUE_LENGTH = 1024;
@@ -29,6 +30,7 @@ export type SystemLogInput = {
 export type SystemLogQuery = {
   source?: SystemLogSource;
   level?: SystemLogLevel;
+  requestId?: string;
   from?: Date;
   to?: Date;
   page?: number;
@@ -41,7 +43,7 @@ export class SystemLogService implements OnModuleInit, OnModuleDestroy {
   private readonly clientWindows = new Map<string, { count: number; expiresAt: number }>();
   private cleanupTimer?: NodeJS.Timeout;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, @Optional() private readonly observability?: ObservabilityClient) {}
 
   private now(): Date {
     return new Date();
@@ -61,14 +63,14 @@ export class SystemLogService implements OnModuleInit, OnModuleDestroy {
 
   async record(input: SystemLogInput): Promise<void> {
     const now = this.now();
-    await this.prisma.systemLog.create({
+    const saved = await this.prisma.systemLog.create({
       data: {
         source: input.source,
         level: input.level,
         category: input.category ?? 'HTTP',
         event: truncate(input.event, 64),
         message: sanitizeLogMessage(input.message),
-        ...(input.requestId ? { requestId: truncate(input.requestId, 64) } : {}),
+        ...(input.requestId && SYSTEM_LOG_REQUEST_ID_PATTERN.test(input.requestId) ? { requestId: input.requestId } : {}),
         ...(input.userId ? { userId: truncate(input.userId, 191) } : {}),
         ...(input.method ? { method: truncate(input.method, 16).toUpperCase() } : {}),
         ...(input.path ? { path: sanitizePath(input.path) } : {}),
@@ -77,6 +79,7 @@ export class SystemLogService implements OnModuleInit, OnModuleDestroy {
         ...(input.details ? { details: sanitizeLogDetails(input.details) as Prisma.InputJsonValue } : {}),
       },
     });
+    this.observability?.publish(saved, input.details);
 
     if (now.getTime() - this.lastRetentionAt < RETENTION_INTERVAL_MS) return;
     this.lastRetentionAt = now.getTime();
@@ -92,7 +95,7 @@ export class SystemLogService implements OnModuleInit, OnModuleDestroy {
     }
     if (!this.acceptClientEvent(input.source, input.ip)) return;
 
-    await this.record({ ...input, category: 'CLIENT', requestId: undefined });
+    await this.record({ ...input, category: 'CLIENT' });
   }
 
   async query(query: SystemLogQuery): Promise<SystemLogPage> {
@@ -101,6 +104,7 @@ export class SystemLogService implements OnModuleInit, OnModuleDestroy {
     const where: Prisma.SystemLogWhereInput = {
       ...(query.source ? { source: query.source } : {}),
       ...(query.level ? { level: query.level } : {}),
+      ...(query.requestId ? { requestId: query.requestId } : {}),
       ...((query.from || query.to) ? { createdAt: { ...(query.from ? { gte: query.from } : {}), ...(query.to ? { lte: query.to } : {}) } } : {}),
     };
     const [total, records] = await Promise.all([

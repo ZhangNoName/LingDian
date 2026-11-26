@@ -2,7 +2,7 @@ import type { AuthRole } from '@lingdian/contracts'
 import type { AdminPermission } from '../auth/permissions'
 import { hasPermission } from '../auth/permissions'
 
-export type NavigationIcon = 'users' | 'logs'
+export type NavigationIcon = 'users' | 'settings' | 'monitoring'
 export type NavigationItem = {
   path: string
   label: string
@@ -19,7 +19,15 @@ export const navigationItems: NavigationItem[] = [
       { path: '/accounts/users', label: '普通用户', permission: 'users:read' },
     ],
   },
-  { path: '/system/logs', label: '系统日志', icon: 'logs', permission: 'logs:read' },
+  {
+    path: '/system', label: '运维中心', icon: 'monitoring', children: [
+      { path: '/system/monitoring', label: '系统监控', permission: 'monitoring:read' },
+      { path: '/system/errors', label: '错误事件', permission: 'logs:read' },
+      { path: '/system/alerts', label: '告警', permission: 'monitoring:read' },
+      { path: '/system/logs', label: '系统日志', permission: 'logs:read' },
+    ],
+  },
+  { path: '/system/branding', label: '品牌配置', icon: 'settings', permission: 'branding:write' },
 ]
 
 export function visibleNavigationItems(roles: AuthRole[]): NavigationItem[] {

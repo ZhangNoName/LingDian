@@ -4,6 +4,15 @@ import { miniProgramAuthProvider } from "./config/platform";
 import { installMiniAppErrorReporter } from "./logging/reporter";
 import { customerAuth } from "./services/auth";
 import { fetchMenu } from "./services/catalog";
+import { loadCustomerBranding } from "./services/branding";
+
+// #ifdef H5
+import { watchEffect } from "vue";
+import { setBrowserFavicon } from "@lingdian/common";
+import { customerIcon } from "./services/branding";
+
+watchEffect(() => setBrowserFavicon(customerIcon.value));
+// #endif
 
 onLaunch((options) => {
   installMiniAppErrorReporter();
@@ -13,6 +22,7 @@ onLaunch((options) => {
 });
 
 onShow(() => {
+  void loadCustomerBranding();
   if (miniProgramAuthProvider() === "WECHAT" && !customerAuth.isSignedIn()) {
     void customerAuth.refresh();
   }

@@ -20,6 +20,8 @@ import { PaymentsModule } from './modules/payments/payments.module';
 import { MetricsModule } from './modules/metrics/metrics.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { MobileInboxModule } from './modules/mobile-inbox/mobile-inbox.module';
+import { BrandingModule } from './modules/branding/branding.module';
+import { MonitoringModule } from './modules/metrics/monitoring.module';
 
 @Module({
   imports: [
@@ -34,6 +36,7 @@ import { MobileInboxModule } from './modules/mobile-inbox/mobile-inbox.module';
     ]),
     PrismaModule,
     MetricsModule,
+    MonitoringModule,
     AdminUsersModule,
     AddressesModule,
     IntegrationsModule,
@@ -41,6 +44,7 @@ import { MobileInboxModule } from './modules/mobile-inbox/mobile-inbox.module';
     MerchantModule,
     InventoryModule,
     MobileInboxModule,
+    BrandingModule,
     HealthModule,
     StoresModule,
     MenuModule,

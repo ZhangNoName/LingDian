@@ -58,6 +58,7 @@ export class SystemLogAdminController {
     return this.logs.query({
       source: query.source,
       level: query.level,
+      requestId: query.requestId,
       from: query.from ? new Date(query.from) : undefined,
       to: query.to ? new Date(query.to) : undefined,
       page: query.page,

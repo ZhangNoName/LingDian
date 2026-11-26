@@ -1,9 +1,9 @@
 import type { AuthRole } from '@lingdian/contracts'
 
-export type AdminPermission = 'users:read' | 'users:write' | 'logs:read' | 'profile:write'
+export type AdminPermission = 'users:read' | 'users:write' | 'logs:read' | 'profile:write' | 'branding:write' | 'monitoring:read'
 
 const ROLE_PERMISSIONS: Record<AuthRole, readonly AdminPermission[]> = {
-  SUPER_ADMIN: ['users:read', 'users:write', 'logs:read', 'profile:write'],
+  SUPER_ADMIN: ['users:read', 'users:write', 'logs:read', 'profile:write', 'branding:write', 'monitoring:read'],
   ADMIN: ['users:read', 'users:write', 'profile:write'],
   MERCHANT: ['profile:write'],
   USER: ['profile:write'],

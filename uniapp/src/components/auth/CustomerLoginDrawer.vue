@@ -1,9 +1,9 @@
 <template>
   <view class="login-overlay">
     <view class="login-backdrop" aria-hidden="true" @tap="dismiss" @touchmove.stop.prevent />
-    <view class="login-drawer" role="dialog" aria-modal="true" :aria-label="showProfile ? '设置头像和昵称' : '登录零点点餐'" @keydown.esc.stop="dismiss">
+    <view class="login-drawer" role="dialog" aria-modal="true" :aria-label="showProfile ? '设置头像和昵称' : loginTitle" @keydown.esc.stop="dismiss">
       <view v-if="!showProfile" class="drawer-header">
-        <text class="drawer-title">登录零点点餐</text>
+        <text class="drawer-title">{{ loginTitle }}</text>
         <button class="drawer-close" aria-label="关闭登录" :disabled="submitting" @tap="dismiss" @keydown.enter="dismiss" @keydown.space.prevent="dismiss">×</button>
       </view>
       <scroll-view class="drawer-scroll" scroll-y>
@@ -39,17 +39,19 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import FirstLoginProfile from "@/components/profile/FirstLoginProfile.vue";
 import { miniProgramAuthProvider } from "@/config/platform";
 import { createLoginLegalConsentActions } from "@/legal/legal-consent";
 import { customerAuth } from "@/services/auth";
 import { getCustomerAuthMessage } from "@/services/auth-message";
+import { customerBrandName } from "@/services/branding";
 
 const emit = defineEmits<{ "signed-in": []; cancel: [] }>();
 const submitting = ref(false);
 const legalAccepted = ref(false);
 const showProfile = ref(false);
+const loginTitle = computed(() => `登录${customerBrandName.value ?? "零点点餐"}`);
 const supportsWechatQuickLogin = miniProgramAuthProvider() === "WECHAT";
 
 const legalConsentActions = createLoginLegalConsentActions(

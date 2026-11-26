@@ -12,3 +12,6 @@ export * from './purchasing.js';
 export * from './purchasing-analysis.js';
 export * from './merchant-catalog.js';
 export * from './stocktake.js';
+export * from './branding.js';
+export * from './monitoring.js';
+export * from './error-events.js';

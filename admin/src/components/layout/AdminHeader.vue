@@ -7,6 +7,7 @@ import { computed } from 'vue'
 import { notifications } from '../ui/notifications'
 import { useRoute, useRouter } from 'vue-router'
 import { adminSession } from '../../auth/session'
+import { platformName } from '../../services/branding'
 import ThemeSwitcher from './ThemeSwitcher.vue'
 defineProps<{ mobile: boolean; collapsed: boolean }>()
 defineEmits<{ toggle: [] }>()
@@ -36,7 +37,7 @@ async function command(value: string) {
       </DialogTrigger>
       <IconButton v-else :aria-expanded="!collapsed" aria-controls="platform-desktop-navigation" :icon="Fold" size="icon" :label="collapsed ? '展开侧栏' : '收起侧栏'" @click="$emit('toggle')" />
       <nav class="header-breadcrumb" aria-label="当前位置">
-        <span class="header-breadcrumb-root">零点平台</span>
+        <span class="header-breadcrumb-root max-w-40 truncate" :title="platformName">{{ platformName }}</span>
         <span class="header-breadcrumb-root" aria-hidden="true">/</span>
         <component :is="route.meta.layout === 'list' ? 'h1' : 'span'" aria-current="page">{{ title }}</component>
       </nav>

@@ -8,6 +8,7 @@ describe('admin route scroll ownership', () => {
     expect(router.resolve('/accounts/users').meta).toMatchObject({ layout: 'list', accountType: 'USER' })
     expect(router.resolve('/users').matched.at(-1)?.redirect).toBe('/accounts/admins')
     expect(router.resolve('/system/logs').meta.layout).toBe('list')
+    expect(router.resolve('/system/monitoring').meta).toMatchObject({ layout: 'scroll', permission: 'monitoring:read' })
     expect(router.resolve('/profile').meta.layout).toBe('scroll')
   })
 })

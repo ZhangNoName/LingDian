@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { MetricsService } from '../../modules/metrics/metrics.service';
+import { SYSTEM_LOG_REQUEST_ID_PATTERN } from '@lingdian/contracts';
+import type { MetricsService } from '../../modules/metrics/metrics.service';
+
+export const REQUEST_ID_HEADER = 'X-Request-Id';
 
 type RoutePath = string | string[] | RegExp;
 
@@ -45,7 +48,7 @@ export function createHttpObservabilityMiddleware(
   ): void => {
     const startedAt = process.hrtime.bigint();
     const requestId = resolveRequestId(request.headers?.['x-request-id']);
-    response.setHeader('X-Request-Id', requestId);
+    response.setHeader(REQUEST_ID_HEADER, requestId);
     let completed = false;
 
     const complete = () => {
@@ -115,7 +118,7 @@ function normalizeRoute(route: string): string {
 
 function resolveRequestId(value: string | string[] | undefined): string {
   const candidate = Array.isArray(value) ? value[0] : value;
-  return candidate && /^[A-Za-z0-9._:-]{1,64}$/.test(candidate)
+  return candidate && SYSTEM_LOG_REQUEST_ID_PATTERN.test(candidate)
     ? candidate
     : randomUUID();
 }

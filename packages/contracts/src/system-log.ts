@@ -7,11 +7,14 @@ export type SystemLogLevel = (typeof SYSTEM_LOG_LEVELS)[number];
 export const SYSTEM_LOG_CATEGORIES = ['LIFECYCLE', 'HTTP', 'CLIENT', 'SECURITY'] as const;
 export type SystemLogCategory = (typeof SYSTEM_LOG_CATEGORIES)[number];
 
+export const SYSTEM_LOG_REQUEST_ID_PATTERN = /^[A-Za-z0-9._:-]{1,64}$/;
+
 export type ClientLogEvent = {
   source: Exclude<SystemLogSource, 'SERVER'>;
   level: Extract<SystemLogLevel, 'WARN' | 'ERROR'>;
   event: string;
   message: string;
+  requestId?: string;
   details?: Record<string, unknown>;
 };
 
@@ -42,6 +45,7 @@ export type SystemLogPage = {
 export type SystemLogQuery = {
   source?: SystemLogSource;
   level?: SystemLogLevel;
+  requestId?: string;
   from?: string;
   to?: string;
   page: number;

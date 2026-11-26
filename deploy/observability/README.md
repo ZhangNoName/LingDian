@@ -27,6 +27,8 @@ sudo env \
 
 首次执行会创建 `.env`、Grafana 随机管理密码、合成探测目标和有效的 Alertmanager 配置。若配置了 `ALERT_WEBHOOK_URL`，告警会向该 HTTPS 地址发送 JSON；未配置时告警仍保留在 Alertmanager 和 Grafana 中。
 
+要在平台后台的「运维中心 → 告警」查询这些记录，在部署配置中设置 `OBSERVABILITY_ALERT_WEBHOOK_URL=https://<观测服务主机>/v1/alertmanager` 和独立观测服务对应项目、环境的 `OBSERVABILITY_ALERT_TOKEN`。Webhook 同步触发和恢复消息。可同时保留现有通知地址。独立观测服务端的密钥权限配置为 `alert`。
+
 常用入口：
 
 ```bash

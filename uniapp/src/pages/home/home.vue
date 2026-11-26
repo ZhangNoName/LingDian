@@ -2,6 +2,10 @@
   <Layout active="home">
     <view class="page">
       <view class="home-header">
+        <view v-if="customerBrandName || brandMark" class="home-brand">
+          <image v-if="brandMark && !brandImageFailed" :key="brandMark" class="brand-mark" :src="brandMark" mode="aspectFit" @error="brandImageFailed = true" />
+          <text class="brand-name">{{ customerBrandName || '零点点餐' }}</text>
+        </view>
         <HomeHero />
       </view>
       <view class="content">
@@ -19,7 +23,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef } from "vue";
+import { computed, ref, shallowRef, watch } from "vue";
 import { onLoad, onShow } from "@dcloudio/uni-app";
 import type { AuthenticatedUser } from "@lingdian/contracts";
 import Layout from "@/layout/layout.vue";
@@ -31,6 +35,7 @@ import ServiceModeCards from "@/components/app/ServiceModeCards.vue";
 import { homeServiceModes } from "@/data/home-service-modes";
 import { customerAuth } from "@/services/auth";
 import { fetchMenu, peekMenu } from "@/services/catalog";
+import { customerBrandName, customerLogo, customerStoreIcon } from "@/services/branding";
 import { currentCustomerPage, openCustomerLogin } from "@/services/customer-login";
 import { buildCustomerPresentation } from "@/services/customer-presentation";
 import { profile } from "@/services/profile";
@@ -42,6 +47,9 @@ const menuError = ref("");
 const currentUser = ref<AuthenticatedUser | undefined>(customerAuth.getUser());
 const nickname = ref<string | null>(null);
 let profileRequest = 0;
+const brandMark = computed(() => customerLogo.value ?? customerStoreIcon.value);
+const brandImageFailed = ref(false);
+watch(brandMark, () => { brandImageFailed.value = false; });
 
 const featuredProducts = computed(() => {
   return (menu.value?.products ?? []).filter((product) => product.tags.includes("推荐")).slice(0, 6);
@@ -64,6 +72,14 @@ async function loadMenu() {
     menuError.value = error instanceof Error ? error.message : "菜单加载失败";
   }
 }
+
+// #ifdef H5
+function setHomeTitle() {
+  uni.setNavigationBarTitle({ title: customerBrandName.value ?? "首页" });
+}
+watch(customerBrandName, setHomeTitle);
+onShow(setHomeTitle);
+// #endif
 
 onShow(() => { void loadMember(); });
 
@@ -111,6 +127,27 @@ async function goLogin() {
 .home-header {
   display: grid;
   gap: var(--ld-card-gap, 20rpx);
+}
+
+.home-brand {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.brand-mark {
+  width: 64rpx;
+  height: 64rpx;
+  flex-shrink: 0;
+}
+
+.brand-name {
+  overflow: hidden;
+  font-size: 34rpx;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .menu-state {

@@ -1,8 +1,43 @@
 import { strict as assert } from 'node:assert';
-import { readFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { promisify } from 'node:util';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+
+test('Alertmanager renders an independent receiver alongside the existing webhook', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'alertmanager-observability-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const script = await read('deploy/observability/observability.sh');
+  const functions = [
+    ['env_value() {', 'validate_core_project_name() {'],
+    ['yaml_quote() {', 'validate_http_url() {'],
+    ['render_alertmanager() {', 'prepare_generated_config() {'],
+  ].map(([start, end]) => script.slice(script.indexOf(start), script.indexOf(end))).join('\n');
+  const token = 'x'.repeat(43);
+  const env = join(directory, '.env');
+  await writeFile(env, [
+    'ALERT_WEBHOOK_URL=https://notifications.example.test/incoming',
+    'OBSERVABILITY_ALERT_WEBHOOK_URL=https://ops.example.test/v1/alertmanager',
+    `OBSERVABILITY_ALERT_TOKEN=${token}`,
+  ].join('\n'));
+  await promisify(execFile)('bash', ['-c', `set -eu
+fail() { printf '%s\\n' "$1" >&2; exit 1; }
+${functions}
+ENV_FILE="$1"
+GENERATED_DIR="$2"
+render_alertmanager
+`, 'render', env, directory]);
+  const generated = await readFile(join(directory, 'alertmanager.yml'), 'utf8');
+  assert.match(generated, /notifications\.example\.test\/incoming/);
+  assert.match(generated, /ops\.example\.test\/v1\/alertmanager[^\n]*\n\s*send_resolved: true/);
+  assert.match(generated, /credentials_file: \/etc\/alertmanager\/observability-token/);
+  assert.ok(!generated.includes(token));
+  assert.equal(await readFile(join(directory, 'alertmanager-observability-token'), 'utf8'), token);
+});
 
 test('observability images are pinned and Docker access is isolated behind a read-only proxy', async () => {
   const compose = await read('deploy/observability/compose.yml');

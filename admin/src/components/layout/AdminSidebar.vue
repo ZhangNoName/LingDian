@@ -1,19 +1,21 @@
 <script setup lang="ts">
 import { Button } from '@lingdian/console-ui/button'
+import { BrandMark } from '@lingdian/console-ui/branding'
 import { Collapsible } from '@lingdian/console-ui/collapsible'
 import { DropdownMenu } from '@lingdian/console-ui/dropdown'
-import { ArrowDown, Document, UserFilled } from '@lingdian/icons/admin'
+import { Activity, ArrowDown, Settings, UserFilled } from '@lingdian/icons/admin'
 import { computed, reactive, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { adminSession } from '../../auth/session'
 import { visibleNavigationItems } from '../../config/navigation'
+import { platformLogo, platformName } from '../../services/branding'
 
 defineProps<{ collapsed?: boolean }>()
 const emit = defineEmits<{ navigate: [] }>()
 const route = useRoute()
 const router = useRouter()
 const items = computed(() => visibleNavigationItems(adminSession.currentUser.value?.roles ?? []))
-const icons = { users: UserFilled, logs: Document }
+const icons = { users: UserFilled, settings: Settings, monitoring: Activity }
 const expanded = reactive<Record<string, boolean>>({})
 
 watch(() => route.path, (path) => {
@@ -30,9 +32,11 @@ function select(path: string) {
 
 <template>
   <div class="admin-sidebar">
-    <div class="brand" :class="{ compact: collapsed }">
-      <span class="brand-mark">零</span>
-      <strong v-if="!collapsed">零点平台</strong>
+    <div class="brand" :class="{ compact: collapsed }" :title="platformName">
+      <BrandMark :src="platformLogo" class="size-8 shrink-0">
+        <span class="brand-mark" aria-hidden="true">零</span>
+      </BrandMark>
+      <strong v-if="!collapsed" class="min-w-0 truncate">{{ platformName }}</strong>
     </div>
     <nav class="sidebar-menu" :class="{ 'is-collapsed': collapsed }" aria-label="工作台">
       <template v-for="item in items" :key="item.path">

@@ -25,6 +25,14 @@ export function createLogColumns(): SchemaColumn<SystemLogRecord>[] {
       dictionaryCode: DICTIONARY_CODES.logSource,
       searchOrder: 1,
     },
+    {
+      dataIndex: 'requestId',
+      label: '请求 ID',
+      hidden: true,
+      isSearch: true,
+      placeholder: '输入完整请求 ID',
+      searchOrder: 3,
+    },
     { dataIndex: 'event', label: '事件', minWidth: 180, showOverflowTooltip: true },
     { dataIndex: 'message', label: '消息', minWidth: 360, showOverflowTooltip: true },
     {

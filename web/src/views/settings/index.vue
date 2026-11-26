@@ -12,6 +12,7 @@ import { merchantStore } from '@/auth/merchant-store'
 import { listStoreIntegrations, setStoreIntegrationEnabled } from '@/services/integrations'
 import { loadSingleStoreCapabilities, assertCapabilitiesForStore } from './settings-state'
 import { useSettingsLocale, type SettingsKey } from './messages'
+import StoreBrandingCard from './StoreBrandingCard.vue'
 const { t, locale } = useSettingsLocale(),
   stores = computed(() => merchantStore.stores.value.filter((store) => store.id === merchantStore.selectedId.value)),
   store = computed(() => (stores.value.length === 1 ? stores.value[0] : undefined)),
@@ -96,6 +97,7 @@ onBeforeUnmount(() => {
         </Button>
       </div>
     </Card>
+    <StoreBrandingCard v-if="store" :key="store.id" :store-id="store.id" :store-name="store.name" />
     <Card class="min-w-0 p-5">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0">

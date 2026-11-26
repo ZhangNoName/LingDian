@@ -64,6 +64,7 @@ services:
       - 127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093
     volumes:
       - ${OBSERVABILITY_STATE_DIR:-./generated}/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ${OBSERVABILITY_STATE_DIR:-./generated}/alertmanager-observability-token:/etc/alertmanager/observability-token:ro
       - alertmanager_data:/alertmanager
     read_only: true
     tmpfs:

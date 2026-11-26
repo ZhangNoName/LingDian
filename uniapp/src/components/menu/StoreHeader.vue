@@ -1,8 +1,11 @@
 <template>
   <view class="store-header">
     <view class="store-info">
-      <text class="name">{{ store.name }}</text>
-      <text v-if="store.businessText && store.businessText !== '营业时间未记录'" class="hours">{{ store.businessText }}</text>
+      <image v-if="customerStoreIcon && !iconFailed" :key="customerStoreIcon" class="store-icon" :src="customerStoreIcon" mode="aspectFit" @error="iconFailed = true" />
+      <view class="store-copy">
+        <text class="name">{{ store.name }}</text>
+        <text v-if="store.businessText && store.businessText !== '营业时间未记录'" class="hours">{{ store.businessText }}</text>
+      </view>
     </view>
     <view class="service-tag" :class="{ 'paused': servicePaused }">
       <AppIcon name="location" :size="28" />
@@ -13,13 +16,16 @@
 
 <script setup lang="ts">
 import AppIcon from "@/components/app/AppIcon.vue";
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import type { ServiceMode, StoreSummary } from "@/types/store";
+import { customerStoreIcon } from "@/services/branding";
 
 const props = defineProps<{
   store: StoreSummary;
   serviceMode: ServiceMode;
 }>();
+const iconFailed = ref(false);
+watch(customerStoreIcon, () => { iconFailed.value = false; });
 
 const servicePaused = computed(() => props.store.businessStatus !== "open" || !props.store.supportModes.includes(props.serviceMode));
 
@@ -41,7 +47,9 @@ const serviceLabel = computed(() => {
   background: var(--ld-mini-surface);
 }
 
-.store-info { min-width: 0; }
+.store-info { display: flex; min-width: 0; align-items: center; gap: 12rpx; }
+.store-copy { min-width: 0; }
+.store-icon { width: 64rpx; height: 64rpx; flex-shrink: 0; }
 
 .name,
 .hours {

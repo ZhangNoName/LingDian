@@ -3,7 +3,10 @@ import { navigationItems, visibleNavigationItems } from './navigation'
 
 describe('admin navigation', () => {
   it('derives visible modules from roles', () => {
-    expect(visibleNavigationItems(['SUPER_ADMIN']).map((item) => item.path)).toEqual(['/accounts', '/system/logs'])
+    const modules = visibleNavigationItems(['SUPER_ADMIN'])
+    expect(modules.map((item) => item.path)).toEqual(['/accounts', '/system', '/system/branding'])
+    expect(modules.find((item) => item.path === '/system')?.children?.map((item) => item.path))
+      .toEqual(['/system/monitoring', '/system/errors', '/system/alerts', '/system/logs'])
     expect(visibleNavigationItems(['ADMIN']).map((item) => item.path)).toEqual(['/accounts'])
     expect(visibleNavigationItems(['MERCHANT']).map((item) => item.path)).toEqual([])
   })
