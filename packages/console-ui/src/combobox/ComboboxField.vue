@@ -36,6 +36,7 @@ const emit = defineEmits<{ search: [string] }>()
 const model = defineModel<string | string[] | null>({ required: true })
 const open = ref(false)
 const input = ref<InstanceType<typeof ComboboxInput>>()
+const portalTo = computed(() => (input.value?.$el as HTMLInputElement | undefined)?.closest<HTMLElement>('[role="dialog"]') ?? undefined)
 const inputText = ref('')
 const selected = computed(() => Array.isArray(model.value) ? model.value : [])
 const popupLabel = computed(() => props.triggerLabel ?? `展开${props.label}`)
@@ -134,14 +135,15 @@ function clear() {
         </div>
       </div>
     </ComboboxAnchor>
-    <ComboboxPortal>
+    <ComboboxPortal :to="portalTo">
       <ComboboxContent
         data-slot="combobox-list"
         position="popper"
         :side-offset="4"
+        :collision-boundary="portalTo"
         class="z-50 w-(--reka-combobox-trigger-width) max-w-(--reka-combobox-content-available-width) origin-(--reka-combobox-content-transform-origin) overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95"
       >
-        <ComboboxViewport class="max-h-64 overflow-auto p-1">
+        <ComboboxViewport class="max-h-[min(16rem,var(--reka-combobox-content-available-height))] overflow-auto overscroll-contain p-1">
           <p v-if="loadingLabel" role="status" class="px-2 py-3 text-sm text-muted-foreground">{{ loadingLabel }}</p>
           <ComboboxEmpty v-else class="py-6 text-center text-sm">{{ emptyLabel ?? '没有匹配选项' }}</ComboboxEmpty>
           <ComboboxItem

@@ -153,7 +153,6 @@ export function Login({ mode, onSuccess }: { mode?: Workspace; onSuccess: () => 
 export function Legal({ document }: { document: 'agreement' | 'privacy' }) {
   const legal = document === 'privacy' ? privacyPolicyDocument : userAgreementDocument;
   return <Page>
-    <Text style={layout.heading}>{legal.title}</Text>
     <Text style={layout.muted}>{legal.operatorName} · {legal.effectiveDate}</Text>
     {legal.introduction.map((paragraph) => <Text key={paragraph} style={layout.body}>{paragraph}</Text>)}
     {legal.sections.map((section) => <Section key={section.title} title={section.title}>

@@ -42,12 +42,20 @@ canonical_backup_dir=$(cd -- "$BACKUP_DIR" && pwd -P)
 [[ $(dirname -- "$BACKUP") == "$canonical_backup_dir" ]] || die "Backup must be a direct child of $BACKUP_DIR"
 [[ $(basename -- "$BACKUP") =~ ^lingdian-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}-[a-z0-9_-]+$ ]] ||
   die 'Backup directory name is not recognized'
-for required in database.sql.gz uploads.tar.gz metadata.json SHA256SUMS; do
-  [[ -r "$BACKUP/$required" ]] || die "Backup is incomplete: missing $required"
-done
-(cd "$BACKUP" && sha256sum -c SHA256SUMS)
-gzip -t "$BACKUP/database.sql.gz"
-gzip -t "$BACKUP/uploads.tar.gz"
+verify_backup_payload() {
+  local required
+  for required in database.sql.gz uploads.tar.gz metadata.json SHA256SUMS; do
+    [[ -f "$BACKUP/$required" && -r "$BACKUP/$required" && ! -L "$BACKUP/$required" ]] ||
+      die "Backup is incomplete: missing or invalid $required"
+  done
+  # Check all three files even when a damaged manifest contains fewer entries.
+  (cd "$BACKUP" && sha256sum database.sql.gz uploads.tar.gz metadata.json | cmp -s - SHA256SUMS) ||
+    die 'Backup checksum verification failed'
+  verify_database_dump "$BACKUP/database.sql.gz"
+  tar -tzf "$BACKUP/uploads.tar.gz" >/dev/null || die 'Uploads backup is not a readable archive'
+}
+
+verify_backup_payload
 backup_sha=$(jq -er '.releaseSha | select(test("^[0-9a-f]{40}$"))' "$BACKUP/metadata.json") ||
   die 'Backup metadata contains no valid release SHA'
 log "Backup verification passed (application release $backup_sha)"
@@ -106,12 +114,7 @@ database_user=$(dotenv_get MYSQL_USER "$ENV_FILE")
 # This proves the chosen payload still exists and is unchanged after the safety
 # backup, while the held lock prevents scheduled retention from deleting it.
 [[ -d "$BACKUP" ]] || die "Restore target disappeared before apply: $BACKUP"
-for required in database.sql.gz uploads.tar.gz metadata.json SHA256SUMS; do
-  [[ -r "$BACKUP/$required" ]] || die "Backup became incomplete before apply: missing $required"
-done
-(cd "$BACKUP" && sha256sum -c SHA256SUMS)
-gzip -t "$BACKUP/database.sql.gz"
-gzip -t "$BACKUP/uploads.tar.gz"
+verify_backup_payload
 
 warn 'Stopping the API and replacing the local database and uploads'
 compose stop api

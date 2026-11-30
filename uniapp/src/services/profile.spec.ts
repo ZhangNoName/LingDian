@@ -79,3 +79,21 @@ test("turns a null upload envelope into the expected upload error", async () => 
   await expect(profile.uploadAvatar("wxfile://avatar.png"))
     .rejects.toThrow("头像上传失败，请稍后重试。");
 });
+
+test.each([200, 401])("an avatar response with status %i belongs to the initiating session", async (statusCode) => {
+  const user = { userId: "first", sessionId: "one", audience: "user-api", roles: ["USER"] } as const;
+  customerAuth.acceptLogin({ access_token: "first", expires_in: 900, user: { ...user, roles: ["USER"] } });
+  let respond!: NonNullable<UniApp.UploadFileOption["success"]>;
+  const uploadFile = vi.fn((options: UniApp.UploadFileOption) => { respond = options.success!; });
+  const request = vi.fn();
+  Object.assign(uni, { uploadFile, request });
+
+  const pending = profile.uploadAvatar("wxfile://avatar.png");
+  customerAuth.acceptLogin({ access_token: "second", expires_in: 900, user: { ...user, userId: "second", sessionId: "two", roles: ["USER"] } });
+  respond({ statusCode, data: JSON.stringify({ code: 0, data: { nickname: "first" } }) } as UniApp.UploadFileSuccessCallbackResult);
+
+  await expect(pending).rejects.toThrow();
+  expect(uploadFile).toHaveBeenCalledTimes(1);
+  expect(request).not.toHaveBeenCalled();
+  expect(customerAuth.getAccessToken()).toBe("second");
+});

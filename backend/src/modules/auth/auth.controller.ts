@@ -17,7 +17,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { AuthenticatedUser } from '../../common/auth/authenticated-user.type';
+import { AuthAudience, AuthenticatedUser } from '../../common/auth/authenticated-user.type';
 import { AccessTokenGuard } from '../../common/auth/access-token.guard';
 import { MerchantGuard } from '../../common/auth/merchant.guard';
 import { UserApiGuard } from '../../common/auth/user-api.guard';
@@ -52,7 +52,7 @@ import { AllowPasswordChangeRequired } from '../../common/auth/allow-password-ch
 type AuthRequest = {
   ip?: string;
   headers?: { [key: string]: string | string[] | undefined };
-  cookies?: { refresh_token?: string };
+  cookies?: Record<string, string | undefined>;
   protocol?: string;
   socket?: { encrypted?: boolean };
 };
@@ -300,13 +300,25 @@ export class AuthController {
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Post('refresh')
   async refresh(
-    @Body() _body: RefreshDto,
+    @Body() body: RefreshDto,
     @Req() request: AuthRequest,
     @Res({ passthrough: true }) response: AuthResponse,
   ) {
-    const refreshToken = request.cookies?.refresh_token;
+    const cookies = request.cookies ?? {};
+    // Older clients omit audience. A single scoped cookie is unambiguous.
+    const candidates = browserAudiences.filter(value => cookies[refreshCookieName(value)]);
+    const candidateCount = candidates.length + (cookies.refresh_token ? 1 : 0);
+    if (!body?.audience && candidateCount > 1) {
+      throw new UnauthorizedException('Choose the audience to refresh.');
+    }
+    const audience = body?.audience ?? (candidates.length === 1 ? candidates[0] : undefined);
+    const scoped = audience && cookies[refreshCookieName(audience)];
+    const refreshToken = scoped || cookies.refresh_token;
     if (!refreshToken) throw new UnauthorizedException('Refresh token cookie is required.');
-    const issued = await this.sessions.refresh(refreshToken, requestContext(request));
+    const issued = await this.sessions.refresh(refreshToken, requestContext(request), undefined, {
+      audience, sessionId: body?.sessionId,
+    });
+    if (!scoped) response.clearCookie('refresh_token', refreshCookieOptions(this.config));
     return this.respondWithRefresh(response, issued);
   }
 
@@ -330,7 +342,7 @@ export class AuthController {
     @Res({ passthrough: true }) response: AuthResponse,
   ) {
     await this.sessions.revoke(user.sessionId, requestContext(request));
-    response.clearCookie('refresh_token', refreshCookieOptions(this.config));
+    await this.clearRefreshCookies(user, request, response);
   }
 
   @ApiBearerAuth()
@@ -345,17 +357,30 @@ export class AuthController {
     @Res({ passthrough: true }) response: AuthResponse,
   ) {
     await this.sessions.revokeAll(user.userId, requestContext(request));
-    response.clearCookie('refresh_token', refreshCookieOptions(this.config));
+    await this.clearRefreshCookies(user, request, response);
   }
 
-  private setRefreshCookie(response: AuthResponse, refreshToken: string): void {
-    response.cookie('refresh_token', refreshToken, refreshCookieOptions(this.config));
+  private async clearRefreshCookies(user: AuthenticatedUser, request: AuthRequest, response: AuthResponse) {
+    const name = refreshCookieName(user.audience);
+    const options = refreshCookieOptions(this.config);
+    const scoped = request.cookies?.[name];
+    const ownsScoped = scoped && await this.sessions.matchesBrowserCookie(scoped, user.audience, user.sessionId);
+    if (ownsScoped) response.clearCookie(name, options);
+    const legacy = request.cookies?.refresh_token;
+    if (legacy && await this.sessions.matchesBrowserCookie(legacy, user.audience, ownsScoped ? undefined : user.sessionId)) {
+      response.clearCookie('refresh_token', options);
+    }
   }
 
   private respondWithRefresh(response: AuthResponse, tokens: SessionTokens) {
-    this.setRefreshCookie(response, tokens.refreshToken);
+    response.cookie(refreshCookieName(tokens.user.audience), tokens.refreshToken, refreshCookieOptions(this.config));
     return toAuthTokens(tokens);
   }
+}
+
+const browserAudiences: readonly AuthAudience[] = ['admin-api', 'merchant-api', 'user-api'];
+function refreshCookieName(audience: AuthAudience) {
+  return `refresh_token_${audience}`;
 }
 
 function deviceId(request: AuthRequest): string {

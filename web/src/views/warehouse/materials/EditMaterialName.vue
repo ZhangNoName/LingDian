@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import DataActionButton from '@/components/DataActionButton.vue'
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, useId } from 'vue'
 import type { InventoryItemContract } from '@lingdian/contracts'
 import { Button } from '@lingdian/console-ui/button'
 import { Input } from '@lingdian/console-ui/input'
 import { Textarea } from '@lingdian/console-ui/textarea'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@lingdian/console-ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@lingdian/console-ui/dialog'
 import { inventoryItemDetail, renameInventoryMaterial } from '@/services/inventory'
 import { useLocale } from '@/i18n/locale'
 import { en, zh, type MessageKey } from '../messages'
 import { useMaterialProfileLocale } from './profile-locale'
+const formId = useId()
 const props = defineProps<{ item: InventoryItemContract; storeId: string }>(),
   emit = defineEmits<{ close: []; saved: [] }>()
 const { t } = useMaterialProfileLocale(),
@@ -99,44 +100,45 @@ onBeforeUnmount(() => {
 <template>
   <Dialog open @update:open="close"
     ><DialogContent
-      class="max-h-[90dvh] max-w-lg overflow-y-auto"
+      class="max-h-[90dvh] max-w-lg grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
       :close-label="t('cancel')"
       :close-disabled="saving"
       @escape-key-down="saving && $event.preventDefault()"
       @interact-outside="saving && $event.preventDefault()"
-      ><DialogHeader
+      ><DialogHeader class="min-w-0 pe-10"
         ><DialogTitle>{{ t('title') }}</DialogTitle
         ><DialogDescription>{{ item.code }} · {{ item.unit }}</DialogDescription></DialogHeader
       >
-      <p class="text-xs leading-5 text-muted-foreground">{{ t('hint') }}</p>
-      <p class="break-words text-sm">
-        <span class="text-muted-foreground">{{ t('current') }}: </span>{{ current.name }}
-      </p>
-      <p v-if="reading" role="status" class="text-xs text-muted-foreground">{{ t('reading') }}</p>
-      <p v-if="readDone" role="status" class="text-xs text-muted-foreground">{{ t('reloaded') }}</p>
-      <form class="grid gap-4" @submit.prevent="save">
-        <fieldset :disabled="busy" class="grid min-w-0 gap-4">
-          <label>{{ t('name') }}<Input v-model="name" required maxlength="120" :readonly="!active" /></label
-          ><label
-            >{{ t('reason')
-            }}<Textarea v-model="reason" rows="3" required maxlength="240" :readonly="!active" />
-          </label>
-        </fieldset>
-        <p v-if="!active" role="status" class="text-sm text-muted-foreground">
-          {{ locale === 'en-US' ? en['inventory.inactive'] : zh['inventory.inactive'] }}
+      <DialogBody>
+        <p class="text-xs leading-5 text-muted-foreground">{{ t('hint') }}</p>
+        <p class="break-words text-sm">
+          <span class="text-muted-foreground">{{ t('current') }}: </span>{{ current.name }}
         </p>
-        <p v-else-if="same" role="status" class="text-xs text-muted-foreground">{{ t('same') }}</p>
-        <p v-if="failed" role="alert" class="text-sm text-destructive">{{ t('failure') }}</p>
-        <p v-if="error" role="alert" class="text-sm text-destructive">{{ errorText }}</p>
-        <div class="flex flex-wrap justify-end gap-2 border-t pt-3">
-          <DataActionButton action="refresh" :label="t('read')" v-if="stale || failed" :disabled="busy" @click="read" /><Button type="button" variant="ghost" :disabled="saving" @click="close">{{ t('cancel') }}</Button
-          ><Button
-            type="submit"
-            :disabled="busy || stale || failed || !active || same || !name.trim() || !reason.trim()"
-            >{{ t(saving ? 'saving' : 'save') }}</Button
-          >
-        </div>
-      </form>
+        <p v-if="reading" role="status" class="text-xs text-muted-foreground">{{ t('reading') }}</p>
+        <p v-if="readDone" role="status" class="text-xs text-muted-foreground">{{ t('reloaded') }}</p>
+        <form :id="formId" class="grid gap-4" @submit.prevent="save">
+          <fieldset :disabled="busy" class="grid min-w-0 gap-4">
+            <label>{{ t('name') }}<Input v-model="name" required maxlength="120" :readonly="!active" /></label
+            ><label
+              >{{ t('reason')
+              }}<Textarea v-model="reason" rows="3" required maxlength="240" :readonly="!active" />
+            </label>
+          </fieldset>
+          <p v-if="!active" role="status" class="text-sm text-muted-foreground">
+            {{ locale === 'en-US' ? en['inventory.inactive'] : zh['inventory.inactive'] }}
+          </p>
+          <p v-else-if="same" role="status" class="text-xs text-muted-foreground">{{ t('same') }}</p>
+          <p v-if="failed" role="alert" class="text-sm text-destructive">{{ t('failure') }}</p>
+          <p v-if="error" role="alert" class="text-sm text-destructive">{{ errorText }}</p>
+        </form>
+      </DialogBody>
+      <div class="flex flex-wrap justify-end gap-2 border-t pt-3">
+        <DataActionButton action="refresh" :label="t('read')" v-if="stale || failed" :disabled="busy" @click="read" /><Button type="button" variant="ghost" :disabled="saving" @click="close">{{ t('cancel') }}</Button
+        ><Button :form="formId" type="submit"
+          :disabled="busy || stale || failed || !active || same || !name.trim() || !reason.trim()"
+          >{{ t(saving ? 'saving' : 'save') }}</Button
+        >
+      </div>
     </DialogContent></Dialog
   >
 </template>

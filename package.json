@@ -19,7 +19,7 @@
     "build:mobile": "pnpm --filter @lingdian/mobile export --platform all",
     "build:web": "pnpm --filter @lingdian/web build",
     "test": "pnpm run test:all",
-    "test:all": "pnpm --filter @lingdian/common test && pnpm --filter @lingdian/contracts test && pnpm --filter @lingdian/observability test && pnpm --filter @lingdian/api test && pnpm --filter @lingdian/admin test && pnpm --filter @lingdian/web test && pnpm --filter @lingdian/uniapp test && pnpm --filter @lingdian/mobile test && node --test tests/*.test.mjs uniapp/tests/*.test.mjs scripts/*.test.mjs",
+    "test:all": "pnpm --filter @lingdian/common test && pnpm --filter @lingdian/contracts test && pnpm --filter @lingdian/observability test && pnpm --filter @lingdian/api test && pnpm --filter @lingdian/admin test && pnpm --filter @lingdian/web test && pnpm --filter @lingdian/uniapp test && pnpm --filter @lingdian/mobile test && node --test tests/*.test.mjs uniapp/tests/*.test.mjs scripts/*.test.mjs services/observability/test/*.test.mjs",
     "check:deployment": "node --test scripts/deployment-targets.test.mjs",
     "type-check": "pnpm -r --if-present type-check",
     "prisma:generate": "pnpm --filter @lingdian/db prisma:generate",

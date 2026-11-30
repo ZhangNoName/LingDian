@@ -17,5 +17,12 @@
   },
   "peerDependencies": {
     "vue": "^3.5.0"
+  },
+  "scripts": {
+    "type-check": "vue-tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "vue-tsc": "^3.2.5"
   }
 }

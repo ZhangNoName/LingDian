@@ -77,6 +77,17 @@ test('rejects a repeated token without putting it in the error', () => {
   ])), { message: 'Each observability key must use a distinct token' })
 })
 
+test('expired resolutions are pruned even after a project has removed its credentials', (t) => {
+  const store = openEventStore(':memory:')
+  t.after(() => store.close())
+  const now = Date.UTC(2026, 10, 26)
+  const active = { fingerprint: 'upstream', status: 'firing', startedAt: new Date(now).toISOString(), resolvedAt: null }
+  const resolved = { ...active, fingerprint: 'resolved', status: 'resolved', resolvedAt: new Date(now + 1000).toISOString() }
+  store.saveAlerts('retired', [active, resolved], now + 1000)
+  store.prune(now + 2000, [])
+  assert.deepEqual(store.alerts('retired', 0, 10).items.map(item => item.fingerprint), ['upstream'])
+})
+
 test('serves the last accepted metric window and scoped alert state after restart', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'observability-operations-'))
   const file = join(dir, 'events.sqlite')

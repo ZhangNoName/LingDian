@@ -175,7 +175,7 @@ function Shell() {
       : state);
     return <View key={entry.instance} style={active ? layout.flex : styles.hidden}
       accessibilityElementsHidden={!active} importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}>
-      <WorkspaceContext.Provider value={{ ...context, isCurrent: isRouteCurrent, back: () => {
+      <WorkspaceContext.Provider value={{ ...context, routeTitle: routeTitle(entry.page), isCurrent: isRouteCurrent, back: () => {
         if (isRouteCurrent()) closeEntry();
       } }}>
         <ScreenActiveContext.Provider value={active}>
@@ -272,7 +272,7 @@ function TopBar({ route, canNotify, count, brandName, brandMark, openWorkspace, 
     <View style={styles.topInner}>
       {route ? <>
         <IconButton label="返回" icon="chevron-back" onPress={back} />
-        <Text style={[styles.topTitle, layout.flex]} numberOfLines={1}>{routeTitle(route)}</Text>
+        <Text accessibilityRole="header" style={[styles.topTitle, layout.flex]} numberOfLines={1}>{routeTitle(route)}</Text>
       </> : <>
         <View style={styles.brand}>
           <BrandMark key={brandMark} uri={brandMark} />

@@ -5,6 +5,8 @@ import { reportMerchantHttpFailure } from '../logging/reporter'
 
 export async function authenticatedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const request = normalizeInput(input)
+  const user = merchantSession.getUser()
+  const version = merchantSession.getSessionVersion()
   const storeId = merchantStore.selectedId.value
   const response = await fetch(request, requestInit(init, storeId))
   if (response.status !== 401) {
@@ -12,11 +14,12 @@ export async function authenticatedFetch(input: RequestInfo | URL, init?: Reques
     return response
   }
 
-  if (!(await merchantSession.refresh())) return response
+  if (!user || version !== merchantSession.getSessionVersion()) return response
+  if (!(await merchantSession.refresh()) || version !== merchantSession.getSessionVersion()) return response
 
   const retryResponse = await fetch(request, requestInit(init, storeId))
   reportMerchantHttpFailure(retryResponse)
-  if (retryResponse.status === 401) await merchantSession.handleUnauthorized()
+  if (retryResponse.status === 401 && version === merchantSession.getSessionVersion()) await merchantSession.handleUnauthorized()
   return retryResponse
 }
 

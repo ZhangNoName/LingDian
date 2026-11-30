@@ -51,6 +51,7 @@ function Invoke-PnpmScript {
     Assert-Pnpm
     Set-Location $Root
     pnpm run $ScriptName
+    exit $LASTEXITCODE
 }
 
 function Start-DetachedCommand {
@@ -70,7 +71,7 @@ function Start-DetachedCommand {
         '-ExecutionPolicy',
         'Bypass',
         '-File',
-        (Join-Path $Root 'start.ps1'),
+        ('"{0}"' -f (Join-Path $Root 'start.ps1')),
         $ChildCommand
     )
 }

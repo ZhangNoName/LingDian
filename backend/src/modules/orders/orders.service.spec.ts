@@ -60,7 +60,7 @@ test('new app orders reject an online payment channel before reserving stock', a
   }, 'customer-1', 'APP'), /App 订单仅支持线下支付/);
 });
 
-test('app checkout rejects a changed option price or payable amount before allocating a pickup code', async () => {
+test('App and mini-program checkout reject a changed option price or payable amount before allocating a pickup code', async () => {
   const group = { id: 'group-1', name: '加料', minSelect: 1, maxSelect: 1, isRequired: true, selectionMode: 'SINGLE' };
   const tx = {
     store: { findUnique: async () => ({ status: 'OPEN', pickupEnabled: true }) },
@@ -77,9 +77,32 @@ test('app checkout rejects a changed option price or payable amount before alloc
     orderType: 'pickup', customerName: '测试用户', mobile: '13800000000', expectedPayableCents: 1999,
     items: [{ sku_id: 'sku-1', quantity: 1, expectedUnitCents: 1800, selections: [{ selectionGroupId: group.id, selectionOptionId: 'option-1' }] }],
   };
-  await assert.rejects(service.createOrder(order, undefined, 'APP'), { status: 409, message: '订单金额已更新，请核对后重新提交。' });
-  order.items[0].expectedUnitCents = 2075;
-  await assert.rejects(service.createOrder(order, undefined, 'APP'), { status: 409, message: '订单金额已更新，请核对后重新提交。' });
+  for (const source of ['APP', 'MINIAPP'] as const) {
+    for (const unitCents of [1800, 2075]) {
+      order.items[0].expectedUnitCents = unitCents;
+      await assert.rejects(service.createOrder(order, undefined, source), {
+        status: 409,
+        response: { message: '订单金额已更新，请核对后重新提交。', data: { reason: 'APP_CHECKOUT_PRICE_CHANGED' } },
+      });
+    }
+  }
+});
+
+test('checkout rejects line and order totals outside the persisted decimal range before allocating a code', async () => {
+  const tx = {
+    store: { findUnique: async () => ({ status: 'OPEN', pickupEnabled: true }) },
+    productSKU: { findMany: async () => [{
+      id: 'sku-1', price: 99_999_999.99, product: { status: 'ACTIVE', selectionBindings: [] }, selectionBindings: [],
+    }] },
+    pickupCodeSequence: { upsert: async () => assert.fail('invalid totals must not allocate a pickup code') },
+  };
+  const service = createOrdersService({ $transaction: async (work: (client: typeof tx) => unknown) => work(tx) });
+  for (const quantities of [[2], [1, 1]]) {
+    await assert.rejects(service.createOrder({
+      storeId: 'store-1', orderType: 'pickup', customerName: '顾客', mobile: '13800000000',
+      items: quantities.map(quantity => ({ sku_id: 'sku-1', quantity })),
+    }), { status: 400, message: 'Order amount is too large' });
+  }
 });
 
 test('createOrder does not block checkout when sku stock is zero', async () => {
@@ -380,8 +403,9 @@ for (const paymentMode of ['true', 'false', undefined]) {
 
     const body: CreateOrderDto = {
       storeId: 'store-1', orderType: 'pickup', customerName: '顾客', mobile: '13800000000',
+      expectedPayableCents: paymentMode === 'false' ? 0 : 70,
       items: [
-        { sku_id: 'sku-1', quantity: 2, selections: [{ selectionOptionId: 'option-1', quantity: 1 }] },
+        { sku_id: 'sku-1', quantity: 2, expectedUnitCents: 30, selections: [{ selectionOptionId: 'option-1', quantity: 1 }] },
         { sku_id: 'sku-1', quantity: 1 },
       ],
     };

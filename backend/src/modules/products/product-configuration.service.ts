@@ -131,10 +131,10 @@ export class ProductConfigurationService {
       where: {
         OR: [{ productId }, { variant: { productId } }],
       },
-      include: { group: { include: { options: true } } },
+      select: { id: true, groupId: true, group: { select: { storeId: true } } },
     });
     const existingBindingMap = new Map(existingBindings.map((binding) => [binding.id, binding]));
-    const existingGroupIds = new Set(existingBindings.map((binding) => binding.groupId));
+    const existingGroupIds = new Set(existingBindings.filter((binding) => binding.group.storeId === storeId).map((binding) => binding.groupId));
     const activeBindingIds: string[] = [];
 
     for (const [index, binding] of payload.selection_groups.entries()) {
@@ -142,7 +142,7 @@ export class ProductConfigurationService {
       const shared = group.id && existingGroupIds.has(group.id) ? await tx.productSelectionGroup.count({ where: { groupId: group.id, NOT: { OR: [{ productId }, { variant: { productId } }] } } }) : 0;
       const savedGroup = group.id && existingGroupIds.has(group.id) && !shared
         ? await tx.selectionGroup.update({
-            where: { id: group.id },
+            where: { id: group.id, storeId },
             data: {
               name: group.name,
               groupType: group.group_type ?? SelectionGroupType.MODIFIER,

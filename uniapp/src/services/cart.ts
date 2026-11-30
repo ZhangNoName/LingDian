@@ -1,5 +1,6 @@
 import type { CartItem, CartSummary } from "@/types/cart";
 import type { ProductDetail, SelectedOption } from "@/types/menu";
+import { validateProductSelections, type ProductSelectionState } from "./product-selection";
 
 export const MAX_LINE_QUANTITY = 99;
 const MAX_CART_LINES = 100;
@@ -68,6 +69,52 @@ export function addCartItem(
   });
 
   return getCartSummary();
+}
+
+export type CartReviewIssue = {
+  id: string;
+  name: string;
+  message: string;
+  unavailable: boolean;
+};
+
+function currentSelection(item: CartItem, product?: ProductDetail) {
+  if (!product) return;
+  const variant = product.variants?.find((variant) => variant.id === item.skuId);
+  if (!variant && item.skuId !== product.skuId) return;
+  const groups = variant?.optionGroups ?? product.optionGroups;
+  const ids: ProductSelectionState = {};
+  const options: SelectedOption[] = [];
+  for (const selected of item.selectedOptions) {
+    const group = groups.find((group) => group.id === selected.groupId);
+    const option = group?.options.find((option) => option.id === selected.optionId);
+    if (!group || !option) return;
+    (ids[group.id] ??= []).push(option.id);
+    options.push({ groupId: group.id, optionId: option.id, name: option.name, priceDelta: option.priceDelta, imageUrl: option.imageUrl });
+  }
+  if (validateProductSelections(groups, ids)) return;
+  const cents = options.reduce((sum, option) => sum + Math.round((option.priceDelta ?? 0) * 100),
+    Math.round((variant?.price ?? product.price) * 100));
+  if (!Number.isSafeInteger(cents) || cents < 0) return;
+  return { productName: product.name, skuName: variant?.name ?? product.skuName, imageUrl: product.imageUrl,
+    unitPrice: cents / 100, selectedOptions: options };
+}
+
+export function refreshCartFromMenu(products: Record<string, ProductDetail>) {
+  const issues: CartReviewIssue[] = [];
+  for (const item of cartItems) {
+    const selection = currentSelection(item, products[item.productId]);
+    const name = [item.productName, item.skuName, ...item.selectedOptions.map(option => option.name)].filter(Boolean).join(" · ");
+    if (!selection) {
+      issues.push({ id: item.id, name, message: "此规格或选项已不可用，请移除后重新选择。", unavailable: true });
+      continue;
+    }
+    if (selection.unitPrice !== item.unitPrice) {
+      issues.push({ id: item.id, name, message: `单价由 ¥${item.unitPrice.toFixed(2)} 更新为 ¥${selection.unitPrice.toFixed(2)}。`, unavailable: false });
+    }
+    Object.assign(item, selection);
+  }
+  return { cart: getCartSummary(), issues };
 }
 
 export function setCartQuantity(id: string, quantity: number): CartSummary {

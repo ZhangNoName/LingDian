@@ -57,6 +57,7 @@ test('publishing rejects hidden categories, missing variants and unavailable req
   product.selectionBindings = [
     {
       group: {
+        storeId: 'store-a',
         minSelect: 1,
         maxSelect: 1,
         isRequired: true,
@@ -77,6 +78,8 @@ test('publishing rejects hidden categories, missing variants and unavailable req
     status: 'DRAFT',
   };
   await assertPublishable(tx, 'p1', 'store-a');
+  product.selectionBindings[0].group.storeId = 'other-store';
+  await assert.rejects(assertPublishable(tx, 'p1', 'store-a'), /choicesUnavailable/);
 });
 test('merchant catalogue operations assert scope before database reads or replay lookups', async () => {
   const db = new Proxy(

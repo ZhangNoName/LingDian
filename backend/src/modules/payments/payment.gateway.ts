@@ -81,9 +81,13 @@ export class SignedPaymentGateway {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...headers },
       body,
+      redirect: 'error',
       signal: AbortSignal.timeout(10_000),
     });
-    if (!response.ok) throw new BadGatewayException(`Payment connector returned HTTP ${response.status}`);
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new BadGatewayException(`Payment connector returned HTTP ${response.status}`);
+    }
     const result = await response.json() as GatewayIntentResult;
     if (!result?.providerIntentId || !['PENDING', 'PROCESSING', 'SUCCEEDED'].includes(result.status)) {
       throw new BadGatewayException('Payment connector returned an invalid response');
@@ -114,9 +118,13 @@ export class SignedPaymentGateway {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...headers },
       body,
+      redirect: 'error',
       signal: AbortSignal.timeout(10_000),
     });
-    if (!response.ok) throw new BadGatewayException(`Payment connector returned HTTP ${response.status}`);
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new BadGatewayException(`Payment connector returned HTTP ${response.status}`);
+    }
     const result = await response.json() as GatewayCloseResult;
     const validProviderIntentId = result?.providerIntentId === null ||
       (typeof result?.providerIntentId === 'string' && result.providerIntentId.length > 0);

@@ -6,9 +6,10 @@
 
 | 文档 | 用途 |
 | --- | --- |
-| [11-system-structure.md](./11-system-structure.md) | 2026-08-30 系统上下文、模块化单体边界、数据流、部署与可观测性 |
-| [12-module-catalog.md](./12-module-catalog.md) | 三端、后端、共享包、CI/运维的逐模块真实状态与责任边界 |
-| [13-permission-and-gap-analysis.md](./13-permission-and-gap-analysis.md) | 当前权限矩阵、已关闭风险、剩余 P0–P2、目标 RBAC 与上线 Gate |
+| [系统架构与模块演进](./40-system-architecture.md) | 2026-11-26 架构总览、各端与后端模块职责、下单事务、优化顺序和验收条件 |
+| [11-system-structure.md](./11-system-structure.md) | 8 月系统结构审查，含截至 11 月 18 日的库存和多店增量 |
+| [12-module-catalog.md](./12-module-catalog.md) | 截至 11 月 18 日的逐模块实现记录，覆盖客户端、后端、共享包和运维 |
+| [13-permission-and-gap-analysis.md](./13-permission-and-gap-analysis.md) | 8 月权限审查基线、当期 P0–P2、目标 RBAC 与上线条件 |
 | [26-merchant-catalog-2026-11-17.md](./26-merchant-catalog-2026-11-17.md) | 商家分类/商品草稿建档、资料维护和菜单发布/下架 |
 | [27-replenishment-follow-through-2026-11-17.md](./27-replenishment-follow-through-2026-11-17.md) | 预警/库存定位补货、未收采购追查与已收齐原料口径修正 |
 | [28-stocktakes-2026-11-18.md](./28-stocktakes-2026-11-18.md) | 盘点单、实盘草稿、版本复核与整单库存过账 |
@@ -37,9 +38,9 @@
 | [14-codebase-review-2026-08-30.md](./14-codebase-review-2026-08-30.md) | 本轮全仓审查范围、bug 修复、长文件/循环依赖治理、验证结果和剩余风险 |
 | [10-payment-order-architecture.md](./10-payment-order-architecture.md) | 当前工作区支付/订单服务端设计；顾客端支付、退款和对账尚未闭环 |
 | [08-integration-architecture.md](./08-integration-architecture.md) | Connector、outbox 和可插拔外部系统边界 |
-| [09-architecture-review-2026-08-29.md](./09-architecture-review-2026-08-29.md) | 2026-08-29 历史审查记录；现状以 11–14 为准 |
+| [09-architecture-review-2026-08-29.md](./09-architecture-review-2026-08-29.md) | 2026-08-29 架构审查记录 |
 
-推荐先读 11，再用 12 查具体模块，按 13 排上线与治理工作；14 用于追溯本轮改动依据。
+新成员先读[系统架构与模块演进](./40-system-architecture.md)，再按业务主题查阅迭代文档。11–14 可用于追溯早期的设计依据、权限审查与修复记录。
 
 ## 目标产品文档
 
@@ -57,7 +58,7 @@
 | [../README.md](../README.md) | 仓库启动、构建与常用命令 |
 | [../deploy/README.md](../deploy/README.md) | 当前唯一生产部署 Runbook：新机初始化、TLS、监控、备份、回滚与恢复 |
 | [../backend/README.md](../backend/README.md) | NestJS 后端与认证运维入口 |
-| [01-overview.md](./01-overview.md) | 项目概览；以 11–13 的当前审查结论为准 |
+| [01-overview.md](./01-overview.md) | 项目背景与早期架构概览 |
 | [02-directory-structure.md](./02-directory-structure.md) | 目录说明 |
 | [03-frontend-uniapp.md](./03-frontend-uniapp.md) | uni-app 基础说明和发布前法律信息要求；模块现状见 12 |
 | [04-frontend-admin.md](./04-frontend-admin.md) | 管理端基础说明；权限现状见 13 |
@@ -68,6 +69,7 @@
 ## 文档维护规则
 
 - PRD 只描述目标；模块目录用“已实现 / 部分实现 / 占位 / 缺失”描述代码事实；
+- 运行单元、领域职责或跨模块事务变化时，同步更新[架构总览](./40-system-architecture.md)。
 - 新增页面、API、权限或数据表时，同步更新 11、12、13 中受影响部分；14 作为日期化审查记录不滚动改写；
 - 金额、订单、库存、退款和授权规则必须以服务端实现与测试为准；
 - 历史方案不直接作为运行手册，发生偏差时先更新或明确归档；

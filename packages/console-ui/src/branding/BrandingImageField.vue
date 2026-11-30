@@ -28,7 +28,6 @@ const status = computed(() => draft.value?.name ?? (draft.value !== null && prop
 
 watch(draft, (file, _previous, onCleanup) => {
   preview.value = undefined
-  error.value = false
   if (file) {
     const url = URL.createObjectURL(file)
     preview.value = url
@@ -41,7 +40,12 @@ function select(files: FileList) {
   input.value?.clear()
   if (!file) return
   error.value = !props.accept.includes(file.type) || file.size > props.maxBytes || !file.size
-  if (!error.value) draft.value = file
+  draft.value = error.value ? undefined : file
+}
+
+function resetDraft() {
+  error.value = false
+  draft.value = draft.value === undefined ? null : undefined
 }
 </script>
 
@@ -59,7 +63,7 @@ function select(files: FileList) {
           :aria-invalid="error || undefined" @select="select" />
       </div>
       <Button v-if="draft !== undefined || currentUrl" type="button" size="sm" variant="outline" :disabled="disabled"
-        @click="draft = draft === undefined ? null : undefined">
+        @click="resetDraft">
         {{ draft === undefined ? resetLabel : undoLabel }}
       </Button>
     </div>

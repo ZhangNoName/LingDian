@@ -421,7 +421,7 @@ test('same phone resolves one user across clients and a revoked admin session ca
     assert.equal(response.status, 201);
     const refreshCookie = response.headers.get('set-cookie');
     assert.ok(refreshCookie, 'a successful phone login must set the refresh cookie');
-    assert.match(refreshCookie, /^refresh_token=[^;]+;/);
+    assert.ok(refreshCookie.startsWith(`refresh_token_${audience}=`));
     assert.match(refreshCookie, /HttpOnly/);
     assert.match(refreshCookie, /SameSite=Lax/);
     assert.match(refreshCookie, /Path=\/api\/auth/);
@@ -435,17 +435,28 @@ test('same phone resolves one user across clients and a revoked admin session ca
   const miniProgramLogin = await login('mini-program-device', 'user-api');
   const webLogin = await login('web-browser-device', 'user-api');
   assert.equal(miniProgramLogin.body.user.userId, webLogin.body.user.userId);
-  const storedWebSession = await database.authSession.findUnique({ where: { refreshTokenHash: createHmac('sha256', 'test-refresh-pepper-that-is-long-enough-for-the-auth-flow').update(webLogin.refreshCookie.slice('refresh_token='.length)).digest('hex') } });
+  const storedWebSession = await database.authSession.findUnique({ where: { refreshTokenHash: createHmac('sha256', 'test-refresh-pepper-that-is-long-enough-for-the-auth-flow').update(webLogin.refreshCookie.split('=')[1]).digest('hex') } });
   assert.ok(storedWebSession);
   assert.equal(storedWebSession.status, 'ACTIVE');
   assert.ok(storedWebSession.expiresAt > new Date());
 
+  const refreshBrowser = (cookie: string, body: { audience?: string; sessionId?: string }) =>
+    fetch(`${baseUrl}/api/auth/refresh`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify(body),
+    });
+  const legacyCookie = webLogin.refreshCookie.replace('refresh_token_user-api=', 'refresh_token=');
+  assert.equal((await refreshBrowser(legacyCookie, { audience: 'merchant-api' })).status, 401);
+  assert.equal((await refreshBrowser(legacyCookie, { audience: 'user-api', sessionId: 'a-different-session' })).status, 401);
+
   const firstRefresh = await fetch(`${baseUrl}/api/auth/refresh`, {
     method: 'POST',
-    headers: { cookie: webLogin.refreshCookie, 'x-device-id': 'web-browser-device' },
+    headers: { cookie: legacyCookie, 'x-device-id': 'web-browser-device' },
   });
   assert.equal(firstRefresh.status, 201, 'the first refresh must rotate and succeed');
-  const successorCookie = firstRefresh.headers.get('set-cookie');
+  assert.ok(firstRefresh.headers.getSetCookie().some(value => value.startsWith('refresh_token=;')));
+  const successorCookie = firstRefresh.headers.getSetCookie().find(value => value.startsWith('refresh_token_user-api='));
   assert.ok(successorCookie);
   assert.notEqual(successorCookie.split(';', 1)[0], webLogin.refreshCookie);
   const replay = await fetch(`${baseUrl}/api/auth/refresh`, {
@@ -457,8 +468,17 @@ test('same phone resolves one user across clients and a revoked admin session ca
   database.grantAdmin(miniProgramLogin.body.user.userId);
   const adminLogin = await login('admin-browser-device', 'admin-api');
   assert.equal(database.consumedVerificationCodeCount(), 3);
-  const sessions = module.get(SessionService);
-  await sessions.revoke(adminLogin.body.user.sessionId);
+  const bothCookies = [adminLogin.refreshCookie, miniProgramLogin.refreshCookie].join('; ');
+  assert.equal((await refreshBrowser(bothCookies, {})).status, 401);
+  const logout = await fetch(`${baseUrl}/api/auth/logout`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${adminLogin.body.access_token}`, cookie: bothCookies },
+  });
+  assert.equal(logout.status, 204);
+  assert.deepEqual(logout.headers.getSetCookie().map(value => value.split('=')[0]), ['refresh_token_admin-api']);
+  assert.equal((await refreshBrowser(bothCookies, {
+    audience: 'user-api', sessionId: miniProgramLogin.body.user.sessionId,
+  })).status, 201);
 
   const refreshResponse = await fetch(`${baseUrl}/api/auth/refresh`, {
     method: 'POST',
@@ -591,6 +611,19 @@ test('isolates super-admin, merchant, and user audiences', async (t) => {
   const merchant = await loginAccount('merchant-fixture', 'boot-pass', 'merchant-api');
   assert.equal(merchant.response.status, 201);
   assert.equal(merchant.body.user?.audience, 'merchant-api');
+
+  const browserCookies = [userLogin, administrator.response, merchant.response]
+    .map(response => response.headers.getSetCookie()[0].split(';')[0]).join('; ');
+  for (const audience of ['user-api', 'admin-api', 'merchant-api']) {
+    const refreshed = await fetch(`${baseUrl}/api/auth/refresh`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: browserCookies },
+      body: JSON.stringify({ audience }),
+    });
+    assert.equal(refreshed.status, 201);
+    assert.equal((await refreshed.json() as { user: AuthenticatedUser }).user.audience, audience);
+    assert.deepEqual(refreshed.headers.getSetCookie().map(value => value.split('=')[0]), [`refresh_token_${audience}`]);
+  }
 
   const crossAudience = await loginAccount('merchant-fixture', 'boot-pass', 'admin-api');
   assert.equal(crossAudience.response.status, 401);

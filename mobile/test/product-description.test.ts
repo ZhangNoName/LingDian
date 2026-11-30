@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { productDescription } from '../src/product-description';
+import { productDescription } from '@lingdian/common';
 
 const legacyNotice = '商品图片为 AI 生成示意图，餐品以实际出品为准。';
 

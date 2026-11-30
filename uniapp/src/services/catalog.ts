@@ -1,3 +1,4 @@
+import { productDescription } from "@lingdian/common";
 import type { MenuContract, ProductRecordContract } from "@lingdian/contracts";
 import type { ProductDetail, ProductSummary } from "@/types/menu";
 import type { ServiceMode, StoreSummary } from "@/types/store";
@@ -21,7 +22,6 @@ let menuRequestGeneration = 0;
 const MENU_CACHE_TTL_MS = 60 * 1000;
 const MENU_SNAPSHOT_MAX_AGE_MS = 15 * 60 * 1000;
 const MENU_SNAPSHOT_KEY = `lingdian:public-menu:v1:${API_BASE}`;
-const LEGACY_PRODUCT_IMAGE_NOTICE = "商品图片为 AI 生成示意图，餐品以实际出品为准。";
 
 type MenuSnapshot = {
   savedAt: number;
@@ -30,7 +30,6 @@ type MenuSnapshot = {
 
 function mapProduct(product: ProductRecordContract): ProductDetail {
   const imageUrl = resolveProductImage(product.image_url);
-  const description = product.description ?? "";
   const skus = product.skus.filter((sku) => sku.is_active);
   const defaultSku = skus.find((sku) => sku.is_default) ?? skus[0];
   const variants = skus.map((sku) => ({
@@ -49,7 +48,7 @@ function mapProduct(product: ProductRecordContract): ProductDetail {
     variants,
     categoryId: product.category_id,
     name: product.name,
-    description: description.trim() === LEGACY_PRODUCT_IMAGE_NOTICE ? "以实际出品为准" : description,
+    description: productDescription(product.description),
     imageUrl,
     price: variant?.price ?? product.price,
     tags: product.is_featured ? ["推荐"] : [],
@@ -185,8 +184,6 @@ function saveMenuSnapshot(data: MenuSnapshot) {
 }
 
 export async function getProductDetail(productId: string) {
-  const preview = peekMenu()?.productDetails[productId];
-  if (preview && cachedMenuAt !== undefined) return preview;
   const menu = await fetchMenu();
   return menu.productDetails[productId] ?? null;
 }

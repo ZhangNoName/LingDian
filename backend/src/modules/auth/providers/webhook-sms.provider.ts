@@ -16,9 +16,13 @@ export class WebhookSmsProvider implements SmsProvider {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(input),
+      redirect: 'error',
       signal: AbortSignal.timeout(10_000),
     });
-    if (!response.ok) throw new Error(`SMS webhook failed with status ${response.status}.`);
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new Error(`SMS webhook failed with status ${response.status}.`);
+    }
     const body = await response.json().catch(() => ({})) as { messageId?: unknown };
     return { messageId: typeof body.messageId === 'string' && body.messageId ? body.messageId : randomUUID() };
   }

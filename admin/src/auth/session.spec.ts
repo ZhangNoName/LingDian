@@ -1,3 +1,4 @@
+import type { AuthenticatedUser } from '@lingdian/contracts'
 import { afterEach, expect, it, vi } from 'vitest'
 import { canManageMerchants } from './access'
 import { adminRequest } from './api-client'
@@ -56,7 +57,7 @@ it('uses the HttpOnly refresh cookie without persisting the access token', async
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Device-Id': expect.any(String) },
     credentials: 'include',
-    body: '{}',
+    body: JSON.stringify({ audience: 'admin-api' }),
   })
   expect(localStorage.getItem('access_token')).toBeNull()
 })
@@ -87,7 +88,7 @@ it('retries a protected request once after a 401 using the refresh cookie', asyn
     .mockResolvedValueOnce(new Response(JSON.stringify({
       code: 0, msg: 'success', data: {
         access_token: 'fresh-token', expires_in: 900,
-        user: { userId: 'admin-1', sessionId: 'session-2', audience: 'admin-api', roles: ['SUPER_ADMIN'] },
+        user: { userId: 'admin-1', sessionId: 'session-1', audience: 'admin-api', roles: ['SUPER_ADMIN'] },
       },
     }), { status: 201 }))
     .mockResolvedValueOnce(new Response(JSON.stringify({ code: 0, msg: 'success', data: { id: 'merchant-1' } }), { status: 200 }))
@@ -173,4 +174,57 @@ it('reports a server logout failure but still clears the local session', async (
 
   await expect(adminSession.logout()).rejects.toThrow('服务端退出失败')
   expect(adminSession.getAccessToken()).toBeUndefined()
+  const fetchMock = vi.mocked(fetch)
+  await expect(adminSession.ensureAccessToken()).resolves.toBe(false)
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+
+  vi.resetModules()
+  const { adminSession: reopened } = await import('./session')
+  await expect(reopened.ensureAccessToken()).resolves.toBe(false)
+  expect(reopened.logoutTarget.value).toBe('session-1')
+  const tokens = { access_token: 'logout-only', expires_in: 900,
+    user: { userId: 'admin-1', sessionId: 'session-1', audience: 'admin-api', roles: ['ADMIN'] } }
+  fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ code: 0, data: tokens })))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
+  await reopened.logout()
+  expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ audience: 'admin-api', sessionId: 'session-1' })
+  expect(reopened.currentUser.value).toBeUndefined()
+  expect(reopened.logoutTarget.value).toBe('')
+  await expect(reopened.ensureAccessToken()).resolves.toBe(false)
+  fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ code: 0, data: tokens })))
+  await reopened.login('admin', 'explicit-password')
+  expect(reopened.logoutTarget.value).toBeNull()
+  expect(reopened.getAccessToken()).toBe('logout-only')
+})
+
+it('rejects a different session during refresh before sending a pending write', async () => {
+  const user: AuthenticatedUser = { userId: 'admin-1', sessionId: 'original', audience: 'admin-api', roles: ['ADMIN'] }
+  adminSession.acceptLogin({ access_token: 'expired', expires_in: 0, user })
+  const tokens = { access_token: 'replacement', expires_in: 900, user: { ...user, sessionId: 'replacement' } }
+  const fetchMock = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ code: 0, data: tokens, msg: 'ok' })))
+  vi.stubGlobal('fetch', fetchMock)
+
+  await expect(adminRequest('/admin/merchants', { method: 'POST' })).rejects.toThrow('请先登录')
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ audience: 'admin-api', sessionId: 'original' })
+  await expect(adminRequest('/admin/merchants', { method: 'POST' })).rejects.toThrow('请先登录')
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  expect(adminSession.getAccessToken()).toBeUndefined()
+})
+
+it('preserves a newer login when a previous refresh finishes late', async () => {
+  const user: AuthenticatedUser = { userId: 'admin-1', sessionId: 'first', audience: 'admin-api', roles: ['ADMIN'] }
+  const tokens = { access_token: 'old', expires_in: 900, user }
+  adminSession.acceptLogin(tokens)
+  let finish!: (response: Response) => void
+  const fetchMock = vi.fn(() => new Promise<Response>(resolve => { finish = resolve }))
+  vi.stubGlobal('fetch', fetchMock)
+
+  const pending = adminSession.refresh()
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce())
+  adminSession.acceptLogin({ ...tokens, access_token: 'current', user: { ...user, sessionId: 'second' } })
+  finish(new Response(JSON.stringify({ code: 0, msg: 'ok', data: tokens })))
+
+  await expect(pending).resolves.toBe(false)
+  expect(adminSession.getAccessToken()).toBe('current')
 })

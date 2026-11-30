@@ -1,3 +1,4 @@
+import { addCartItem, getCartSummary } from "./cart";
 import { afterEach, assert, expect, test, vi } from "vitest";
 import type { AuthenticatedUser } from "@lingdian/contracts";
 import { beginMiniProgramThirdPartyLogin, customerAuth } from "./auth";
@@ -103,6 +104,44 @@ test("remembers a WeChat sign-in across relaunch and recovers silently after an 
   assert.ok(request.mock.calls.every(([options]) => options.url.endsWith("/miniapp/session")));
 });
 
+test("a queued H5 refresh checks for logout again before sending the cookie", async () => {
+  vi.spyOn(uni, "getSystemInfoSync").mockReturnValue({
+    uniPlatform: "web",
+  } as unknown as ReturnType<typeof uni.getSystemInfoSync>);
+  let release!: () => void;
+  const waiting = new Promise<void>(resolve => { release = resolve; });
+  const lock = vi.fn((_name: string, run: () => Promise<unknown>) => waiting.then(run));
+  vi.stubGlobal("window", { navigator: { locks: { request: lock } } });
+  const request = vi.fn();
+  Object.assign(uni, { request });
+  try {
+    const pending = customerAuth.refresh();
+    expect(lock).toHaveBeenCalledOnce();
+    uni.setStorageSync("lingdian_customer_auto_recovery_blocked", true);
+    release();
+    await expect(pending).resolves.toBe(false);
+    expect(request).not.toHaveBeenCalled();
+  } finally {
+    release();
+    vi.unstubAllGlobals();
+  }
+});
+
+test("an in-flight H5 refresh preserves a sign-out recorded by another tab", async () => {
+  let respond!: NonNullable<UniApp.RequestOptions["success"]>;
+  Object.assign(uni, { request(options: UniApp.RequestOptions) { respond = options.success!; } });
+  const pending = customerAuth.refresh();
+  uni.setStorageSync("lingdian_customer_auto_recovery_blocked", true);
+  respond({
+    statusCode: 200,
+    data: { code: 0, data: { access_token: "signed-out", expires_in: 900, user: userProfile } },
+  } as unknown as UniApp.RequestSuccessCallbackResult);
+
+  await expect(pending).resolves.toBe(false);
+  expect(customerAuth.getAccessToken()).toBeUndefined();
+  expect(uni.getStorageSync("lingdian_customer_auto_recovery_blocked")).toBe(true);
+});
+
 test("uses the HttpOnly cookie refresh endpoint only on H5", async () => {
   vi.spyOn(uni, "getSystemInfoSync").mockReturnValue({
     uniPlatform: "web",
@@ -118,7 +157,7 @@ test("uses the HttpOnly cookie refresh endpoint only on H5", async () => {
 
   assert.equal(await customerAuth.recoverAfterRelaunch(), true);
   assert.match(String(request.mock.calls[0][0].url), /\/auth\/refresh$/);
-  assert.deepEqual(request.mock.calls[0][0].data, {});
+  assert.deepEqual(request.mock.calls[0][0].data, { audience: "user-api", sessionId: undefined });
   assert.equal(request.mock.calls[0][0].withCredentials, true);
 });
 
@@ -271,6 +310,7 @@ test("refreshes an expired customer token before revoking the server session", a
   await customerAuth.logout();
 
   assert.match(String(request.mock.calls[0][0].url), /\/auth\/refresh$/);
+  assert.deepEqual(request.mock.calls[0][0].data, { audience: "user-api", sessionId: userProfile.sessionId });
   assert.match(String(request.mock.calls[1][0].url), /\/auth\/logout$/);
   assert.equal(request.mock.calls[1][0].header?.Authorization, "Bearer refreshed-jwt");
   assert.equal(customerAuth.getAccessToken(), undefined);
@@ -340,4 +380,40 @@ test("exchanges distinct WeChat login and phone codes for a customer session", a
     legalConsent,
   });
   assert.equal((request.mock.calls[0][0].data as { legalConsent: unknown }).legalConsent, legalConsent);
+});
+
+test("ignores a phone login response arriving after logout", async () => {
+  let respond!: NonNullable<UniApp.RequestOptions["success"]>;
+  Object.assign(uni, { request(options: UniApp.RequestOptions) { respond = options.success!; } });
+  const login = customerAuth.phoneLogin("13800000000", "123456", legalConsent);
+  await customerAuth.logout();
+  respond({ statusCode: 200, data: { code: 0, data: { access_token: "old", expires_in: 900, user: userProfile } } } as unknown as UniApp.RequestSuccessCallbackResult);
+  await expect(login).rejects.toThrow("登录状态已变更");
+  expect(customerAuth.getUser()).toBeUndefined();
+  expect(uni.getStorageSync("lingdian_customer_auto_recovery_blocked")).toBe(true);
+});
+
+test("a pending logout does not clear a newly established customer session", async () => {
+  customerAuth.acceptLogin({ access_token: "first", expires_in: 900, user: userProfile });
+  let respond!: NonNullable<UniApp.RequestOptions["success"]>;
+  Object.assign(uni, { request(options: UniApp.RequestOptions) { respond = options.success!; } });
+  const logout = customerAuth.logout();
+  customerAuth.acceptLogin({ access_token: "second", expires_in: 900, user: { ...userProfile, userId: "next" } });
+  respond({ statusCode: 204 } as UniApp.RequestSuccessCallbackResult);
+  await logout;
+  expect(customerAuth.getAccessToken()).toBe("second");
+  expect(uni.getStorageSync("lingdian_customer_auto_recovery_blocked")).not.toBe(true);
+});
+
+test("guest selections transfer to the first customer and another account starts with an empty cart", async () => {
+  const product = { id: "p", skuId: "sku", categoryId: "c", name: "餐品", price: 7, imageUrl: "", tags: [],
+    hasSpec: false, comboImages: [], optionGroups: [] };
+  addCartItem(product, 2, []);
+  customerAuth.acceptLogin({ access_token: "first", expires_in: 0, user: userProfile });
+  Object.assign(uni, { request(options: UniApp.RequestOptions) { options.fail?.({ errMsg: "request:fail timeout" }); } });
+  expect(await customerAuth.refresh()).toBe(false);
+  expect(customerAuth.getUser()?.userId).toBe(userProfile.userId);
+  expect(getCartSummary().itemCount).toBe(2);
+  customerAuth.acceptLogin({ access_token: "second", expires_in: 900, user: { ...userProfile, userId: "next" } });
+  expect(getCartSummary().itemCount).toBe(0);
 });

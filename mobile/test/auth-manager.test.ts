@@ -115,3 +115,22 @@ test('password sign-in waits for an explicit choice when eligible for two worksp
   assert.equal(auth.snapshot().workspace, 'admin');
   assert.equal(auth.snapshot().user?.audience, 'admin-api');
 });
+
+test('a private response arriving after logout cannot update the next screen', async () => {
+  const started = Promise.withResolvers<void>();
+  const reply = Promise.withResolvers<string>();
+  const { auth } = fixture(async <T>(path: string) => {
+    if (path === '/auth/mobile/phone/login') return tokens('user-api') as T;
+    if (path === '/auth/logout') return undefined as T;
+    assert.equal(path, '/private');
+    started.resolve();
+    return await reply.promise as T;
+  });
+  await auth.restore();
+  await auth.signIn('user', customer);
+  const pending = auth.authenticated('user', 'user-api', undefined, '/private');
+  await started.promise;
+  await auth.logout();
+  reply.resolve('previous customer data');
+  await assert.rejects(pending, { status: 401 });
+});

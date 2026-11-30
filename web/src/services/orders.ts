@@ -1,13 +1,38 @@
 import { requestData } from '@/lib/api'
 import { apiUrl } from '@/config/api'
-import type { MerchantWechatNativePayment } from '@lingdian/contracts'
 import type {
-  OrderDetail,
-  OrderFilters,
-  OrderPageResponse,
+  MerchantWechatNativePayment,
+  OrderDetailContract,
+  OrderPageContract,
+  OrderSource,
   OrderStatus,
-  OrderSummaryResponse,
-} from '@/views/orders/types'
+  OrderSummaryContract,
+  OrderSummaryStatsContract,
+  OrderType,
+  PaymentChannel,
+} from '@lingdian/contracts'
+
+// Historical rows can predate the order-source migration even though new API
+// records always satisfy the shared contract.
+export type OrderListItem = Omit<OrderSummaryContract, 'order_source'> & {
+  order_source: OrderSource | null
+}
+
+export type OrderPageResponse = Omit<OrderPageContract, 'items'> & {
+  items: OrderListItem[]
+}
+
+export type OrderDetail = Omit<OrderDetailContract, 'order_source'> & {
+  order_source: OrderSource | null
+}
+
+export type OrderFilters = {
+  keyword: string
+  status: OrderStatus | ''
+  orderType: OrderType | ''
+  paymentChannel: PaymentChannel | ''
+  dateRange: [Date, Date] | []
+}
 
 export type OrderListQuery = OrderFilters & {
   page: number
@@ -47,7 +72,7 @@ export function listMerchantOrders(query: OrderListQuery): Promise<OrderPageResp
   return requestData(apiUrl(`/merchant/orders?${buildOrderQuery(query)}`))
 }
 
-export function summarizeMerchantOrders(query: OrderListQuery): Promise<OrderSummaryResponse> {
+export function summarizeMerchantOrders(query: OrderListQuery): Promise<OrderSummaryStatsContract> {
   const search = buildOrderQuery(query, false)
   return requestData(apiUrl(`/merchant/orders/summary${search ? `?${search}` : ''}`))
 }

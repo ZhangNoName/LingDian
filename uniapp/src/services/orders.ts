@@ -87,6 +87,7 @@ export async function createOrderFromCart(
   cart: CartSummary,
   options: {
     serviceMode: ServiceMode;
+    storeId?: string;
     addressId?: string;
     clientRequestId?: string;
     remark?: string;
@@ -104,7 +105,7 @@ export async function createOrderFromCart(
   }
 
   const session = customerAuth.getSessionVersion();
-  const storeId = await getCurrentStoreId();
+  const storeId = options.storeId ?? await getCurrentStoreId();
   if (session !== customerAuth.getSessionVersion()) throw new Error("登录账号已变更，请重新提交");
   const data = {
     storeId,
@@ -116,8 +117,10 @@ export async function createOrderFromCart(
     ...(options.serviceMode === "delivery" ? { addressId: options.addressId } : {}),
     ...(remark ? { remark } : {}),
     paymentChannel: "cash",
+    expectedPayableCents: Math.round(cart.totalAmount * 100),
     items: cart.items.map((item) => ({
       sku_id: item.skuId,
+      expectedUnitCents: Math.round(item.unitPrice * 100),
       quantity: item.quantity,
       selections: item.selectedOptions.map((option) => ({
         selectionGroupId: option.groupId,

@@ -58,6 +58,7 @@ export async function sendWechatPickup(
       const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        redirect: 'error',
         signal: AbortSignal.timeout(5_000),
         body: JSON.stringify({
           touser: openId,

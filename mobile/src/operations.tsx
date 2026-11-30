@@ -14,6 +14,8 @@ export function PagedList<T>({ path, title, filters, searchable, publicRead, con
 }) {
   const api = useApi();
   const active = useScreenActive();
+  const { routeTitle } = useWorkspace();
+  const showTitle = !!title && title !== routeTitle;
   const [search, setSearch] = useState('');
   const [keyword, setKeyword] = useState('');
   useEffect(() => {
@@ -34,8 +36,8 @@ export function PagedList<T>({ path, title, filters, searchable, publicRead, con
     keyboardShouldPersistTaps="handled" refreshing={query.isRefetching && !query.isFetchingNextPage} onRefresh={() => { if (active) void query.refetch(); }}
     onEndReachedThreshold={0.35} onEndReached={() => { if (active && query.hasNextPage && !query.isFetching) void query.fetchNextPage(); }}
     ListHeaderComponent={<View style={layout.stack}>
-      {(title || add) && <View style={layout.split}>
-        {title && <Text style={[layout.heading, layout.flex]}>{title}</Text>}
+      {(showTitle || add) && <View style={layout.split}>
+        {showTitle && <Text style={[layout.heading, layout.flex]}>{title}</Text>}
         {add && <Button label="新增" icon="add" onPress={add} />}
       </View>}
       {searchable && <Field label="搜索" value={search} onChangeText={setSearch} placeholder="输入关键词" maxLength={120} />}

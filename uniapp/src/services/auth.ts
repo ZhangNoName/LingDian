@@ -1,7 +1,10 @@
+import { shallowRef } from "vue";
 import type { AuthTokens, AuthenticatedUser, LegalConsentInput, PendingOAuthResponse } from "@lingdian/contracts";
 import { ApiError, NetworkError, requestApiEnvelope } from "@/infra/http/uni-http-client";
 import { miniProgramAuthProvider, usesBrowserCookieTransport } from "@/config/platform";
 import { getCustomerAuthMessage } from "./auth-message";
+import { clearCart } from "./cart";
+import { withCustomerRefreshLock } from "./browser-refresh-lock";
 const DEMO_TOKEN_KEY = "lingdian_demo_token";
 const DEVICE_STORAGE_KEY = "lingdian_customer_device_id";
 const AUTO_RECOVERY_BLOCKED_KEY = "lingdian_customer_auto_recovery_blocked";
@@ -13,7 +16,7 @@ export type ThirdPartyProvider = "WECHAT" | "QQ";
 type SendCodePurpose = "PHONE_LOGIN" | "PHONE_LINK";
 let accessToken: string | undefined;
 let accessTokenExpiresAt = 0;
-let currentUser: AuthenticatedUser | undefined;
+const currentUser = shallowRef<AuthenticatedUser>();
 let sessionVersion = 0;
 let refreshPromise: Promise<boolean> | undefined;
 let sessionRecoveryError: string | undefined;
@@ -93,26 +96,37 @@ function invalidateSessionRequests() {
   refreshPromise = undefined;
 }
 
+function setCurrentUser(user?: AuthenticatedUser) {
+  if (currentUser.value && currentUser.value.userId !== user?.userId) clearCart();
+  currentUser.value = user;
+}
+
 function storeTokens(tokens: AuthTokens) {
   if (tokens.user.audience !== "user-api" || !tokens.user.roles.includes("USER")) {
     customerAuth.clear();
     throw new Error("登录响应不属于顾客端，已拒绝建立会话。");
   }
   forgetDemoToken();
-  uni.removeStorageSync(AUTO_RECOVERY_BLOCKED_KEY);
   sessionRecoveryError = undefined;
   const isWechat = miniProgramAuthProvider() === "WECHAT";
   if (isWechat) uni.setStorageSync(REMEMBERED_WECHAT_SESSION_KEY, true);
   accessToken = tokens.access_token;
   const ttlMs = tokens.expires_in * 1000;
   accessTokenExpiresAt = Date.now() + ttlMs - (isWechat ? Math.min(WECHAT_TOKEN_EXPIRY_MARGIN_MS, ttlMs / 2) : 0);
-  currentUser = tokens.user;
+  setCurrentUser(tokens.user);
+}
+
+function finishLogin(tokens: AuthTokens, version: number): boolean {
+  if (version !== sessionVersion) throw new Error("登录状态已变更，请重试。");
+  customerAuth.acceptLogin(tokens);
+  return tokens.is_new_user === true;
 }
 
 export const customerAuth = {
   acceptLogin(tokens: AuthTokens): void {
     invalidateSessionRequests();
     storeTokens(tokens);
+    uni.removeStorageSync(AUTO_RECOVERY_BLOCKED_KEY);
   },
 
   getSessionVersion(): number {
@@ -125,7 +139,7 @@ export const customerAuth = {
   },
 
   getUser(): AuthenticatedUser | undefined {
-    return currentUser;
+    return currentUser.value;
   },
 
   isSignedIn(): boolean {
@@ -141,7 +155,7 @@ export const customerAuth = {
     forgetDemoToken();
     accessToken = undefined;
     accessTokenExpiresAt = 0;
-    currentUser = undefined;
+    setCurrentUser(undefined);
     sessionRecoveryError = undefined;
   },
 
@@ -159,12 +173,12 @@ export const customerAuth = {
   },
 
   async phoneLogin(phone: string, code: string, legalConsent: LegalConsentInput): Promise<boolean> {
+    const version = sessionVersion;
     const tokens = await authRequest<AuthTokens>("/auth/phone/login", {
       method: "POST",
       data: { phone, code, audience: "user-api", legalConsent },
     });
-    this.acceptLogin(tokens);
-    return tokens.is_new_user === true;
+    return finishLogin(tokens, version);
   },
 
   async beginThirdPartyLogin(provider: ThirdPartyProvider): Promise<PendingOAuthResponse> {
@@ -176,13 +190,13 @@ export const customerAuth = {
   },
 
   async wechatPhoneLogin(phoneCode: string, legalConsent: LegalConsentInput): Promise<boolean> {
+    const version = sessionVersion;
     const loginCode = await loginWithProvider("WECHAT");
     const tokens = await authRequest<AuthTokens>("/auth/wechat/miniapp/phone-login", {
       method: "POST",
       data: { loginCode, phoneCode, audience: "user-api", legalConsent },
     });
-    this.acceptLogin(tokens);
-    return tokens.is_new_user === true;
+    return finishLogin(tokens, version);
   },
 
   async completePhoneLink(
@@ -191,12 +205,12 @@ export const customerAuth = {
     code: string,
     legalConsent: LegalConsentInput,
   ): Promise<boolean> {
+    const version = sessionVersion;
     const tokens = await authRequest<AuthTokens>("/auth/oauth/link-phone", {
       method: "POST",
       data: { pendingOauthId, phone, code, legalConsent },
     });
-    this.acceptLogin(tokens);
-    return tokens.is_new_user === true;
+    return finishLogin(tokens, version);
   },
 
   async refresh(): Promise<boolean> {
@@ -210,18 +224,19 @@ export const customerAuth = {
   },
 
   async logout(): Promise<void> {
-    const hadLocalSession = Boolean(accessToken || currentUser);
+    const version = sessionVersion;
+    const hadLocalSession = Boolean(accessToken || currentUser.value);
     let token = this.getAccessToken();
     try {
       if (!token && hadLocalSession && await this.refresh()) token = this.getAccessToken();
-      if (token) {
+      if (token && version === sessionVersion) {
         await authRequest<void>("/auth/logout", {
           method: "POST",
           header: { Authorization: `Bearer ${token}` },
         });
       }
     } finally {
-      this.blockAutomaticRecovery();
+      if (version === sessionVersion || !currentUser.value) this.blockAutomaticRecovery();
     }
   },
 
@@ -240,7 +255,21 @@ async function refreshCustomerSession(version: number): Promise<boolean> {
   try {
     let tokens: AuthTokens;
     if (usesBrowserCookieTransport()) {
-      tokens = await authRequest<AuthTokens>("/auth/refresh", { method: "POST", data: {} });
+      const renewed = await withCustomerRefreshLock(() => {
+        if (version !== sessionVersion || uni.getStorageSync(AUTO_RECOVERY_BLOCKED_KEY) === true) {
+          return Promise.resolve(undefined);
+        }
+        return authRequest<AuthTokens>("/auth/refresh", {
+          method: "POST",
+          data: { audience: "user-api", sessionId: currentUser.value?.sessionId },
+        });
+      });
+      if (!renewed || version !== sessionVersion || uni.getStorageSync(AUTO_RECOVERY_BLOCKED_KEY) === true) return false;
+      tokens = renewed;
+      if (currentUser.value && (tokens.user.userId !== currentUser.value.userId || tokens.user.sessionId !== currentUser.value.sessionId)) {
+        customerAuth.clear();
+        return false;
+      }
     } else {
       if (!provider) {
         customerAuth.clear();
@@ -254,18 +283,18 @@ async function refreshCustomerSession(version: number): Promise<boolean> {
       });
     }
     if (version !== sessionVersion) return false;
-    if (currentUser && tokens.user.userId !== currentUser.userId) invalidateSessionRequests();
+    if (currentUser.value && tokens.user.userId !== currentUser.value.userId) invalidateSessionRequests();
     storeTokens(tokens);
     return true;
   } catch (error) {
     if (version !== sessionVersion) return false;
-    if (provider === "WECHAT" && uni.getStorageSync(REMEMBERED_WECHAT_SESSION_KEY) === true) {
-      if (!(error instanceof ApiError) || (error.statusCode !== 401 && error.statusCode !== 403)) {
-        sessionRecoveryError = "暂时无法恢复登录，请稍后重试。";
-        return false;
-      }
-      uni.removeStorageSync(REMEMBERED_WECHAT_SESSION_KEY);
+    const rememberedWechat = provider === "WECHAT" && uni.getStorageSync(REMEMBERED_WECHAT_SESSION_KEY) === true;
+    const rejected = error instanceof ApiError && (error.statusCode === 401 || error.statusCode === 403);
+    if ((currentUser.value || rememberedWechat) && !rejected) {
+      sessionRecoveryError = "暂时无法恢复登录，请稍后重试。";
+      return false;
     }
+    if (rememberedWechat) uni.removeStorageSync(REMEMBERED_WECHAT_SESSION_KEY);
     customerAuth.clear();
     return false;
   }

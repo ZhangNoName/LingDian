@@ -65,23 +65,9 @@ pnpm run prisma:generate
 pnpm run build:packages
 ```
 
-### 2. 配置本地开发数据库与门店
+### 2. 确认开发数据库和 SSH 转发
 
-本地开发 API 启动前准备 `backend/.env`、数据库结构和 `PRIMARY_STORE_ID` 对应的门店行：
-
-```bash
-cp backend/.env.example backend/.env
-# 编辑 backend/.env：至少确认 DATABASE_URL、STORE_MODE=single、PRIMARY_STORE_ID
-pnpm run db:push
-```
-
-若数据库中已经有正式开发门店，把它的 ID 写入 `PRIMARY_STORE_ID` 即可。只有可随时丢弃的本地开发/测试库才能运行演示 seed；它会重置演示业务数据，并且必须显式授权：
-
-```bash
-NODE_ENV=development ALLOW_DEMO_SEED=true pnpm run db:seed:demo
-```
-
-演示 seed 只接受 `NODE_ENV=development` 或 `NODE_ENV=test`，且必须同时设置 `ALLOW_DEMO_SEED=true`；生产和共享数据库禁止运行。生产环境使用安全迁移和幂等 production bootstrap，不能用 `db:push` 或 demo seed 初始化。
+本地 API 读取现有 `backend/.env`，通过 `127.0.0.1:43306` 访问腾讯云 Lighthouse 上的 `lingdian_cf_preview`。启动前核对该端口的 SSH 转发目标，转发缺失时先恢复。具体命令见 [本地开发指南](./docs/06-development-guide.md#启动与验证)。数据库和主门店已由环境提供。
 
 ### 3. 启动开发服务
 
@@ -121,15 +107,7 @@ pnpm run build
 
 ### 6. 数据库脚本
 
-```bash
-pnpm run prisma:generate
-pnpm run db:push
-NODE_ENV=development ALLOW_DEMO_SEED=true pnpm run db:seed:demo
-```
-
-`db:push` 与 demo seed 都只用于可丢弃的本地开发/测试库。生产环境由部署脚本执行
-`db:migrate:deploy`；该命令会识别空库/兼容旧库、应用已审查迁移，并在结束后检查实际
-结构与 `schema.prisma` 是否漂移。不要在生产库运行 `db:push`。
+`prisma:generate` 生成本机客户端。`db:push` 和 `db:seed:demo` 仅供独立的可丢弃测试库使用，后者会清理演示业务数据。生产发布由部署脚本执行 `db:migrate:deploy`，应用已审查迁移并检查结构漂移。
 
 ## 认证账户初始化（灵点点餐系统）
 
@@ -181,6 +159,7 @@ AppSecret 只能配置在 API 部署环境，不能写入 `uniapp/`、前端环�
 
 ## 文档入口
 
+- [系统架构与模块演进](./docs/40-system-architecture.md)
 - [产品 PRD](./docs/00-prd.md)
 - [文档索引](./docs/README.md)
 - [后端说明](./backend/README.md)

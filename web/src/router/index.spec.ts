@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { merchantSession } from '@/auth/session'
 import { router } from './index'
 
 describe('merchant router', () => {
@@ -19,5 +20,17 @@ describe('merchant router', () => {
     const resolved = router.resolve('/members')
     expect(resolved.matched).toHaveLength(1)
     expect(resolved.matched[0]?.redirect).toBe('/')
+  })
+
+  it('shows a recoverable login page and preserves the destination during a session service outage', async () => {
+    const refresh = vi.spyOn(merchantSession, 'ensureAccessToken').mockRejectedValue(new Error('network error'))
+    try {
+      await router.push('/orders?orderId=pending')
+      expect(router.currentRoute.value).toMatchObject({
+        name: 'login', query: { redirect: '/orders?orderId=pending', notice: 'session-unavailable' },
+      })
+    } finally {
+      refresh.mockRestore()
+    }
   })
 })

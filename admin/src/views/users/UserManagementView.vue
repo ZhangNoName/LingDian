@@ -48,6 +48,8 @@ const savingStatus = ref(false)
 const selected = ref<PlatformUserSummary>()
 let loadSequence = 0
 const rank: Record<AuthRole, number> = { USER: 0, MERCHANT: 1, ADMIN: 2, SUPER_ADMIN: 3 }
+const operatorRank = computed(() => Math.max(-1, ...(adminSession.currentUser.value?.roles ?? []).map((role) => rank[role])))
+const canCreate = computed(() => pageConfig.value.defaultRoles.every((role) => rank[role] < operatorRank.value))
 const columns = computed(() => createUserColumns(accountType.value, stores.value))
 const schemaQuery = computed<QueryRecord>({
   get: () => ({ ...query }),
@@ -117,8 +119,7 @@ function openPassword(user: PlatformUserSummary) {
 
 function canOperate(user: PlatformUserSummary) {
   if (user.userId === adminSession.currentUser.value?.userId) return false
-  const operatorRank = Math.max(...(adminSession.currentUser.value?.roles ?? []).map((role) => rank[role]), -1)
-  return operatorRank > Math.max(...user.roles.map((role) => rank[role]), -1)
+  return operatorRank.value > Math.max(...user.roles.map((role) => rank[role]), -1)
 }
 
 function label(options: readonly DictionaryOption[], value: string): string {
@@ -128,7 +129,7 @@ function label(options: readonly DictionaryOption[], value: string): string {
 function rowActions(row: PlatformUserSummary): SchemaAction<PlatformUserSummary>[] {
   return [
     { key: 'edit', label: '编辑用户', icon: Edit, disabled: !canOperate(row), onClick: openEdit },
-    { key: 'password', label: '重置密码', icon: Key, disabled: !canOperate(row), onClick: openPassword },
+    { key: 'password', label: '重置密码', icon: Key, disabled: !row.username || !canOperate(row), onClick: openPassword },
     {
       key: 'status',
       label: row.status === 'ACTIVE' ? '停用用户' : '启用用户',
@@ -141,6 +142,7 @@ function rowActions(row: PlatformUserSummary): SchemaAction<PlatformUserSummary>
 }
 
 async function submitUser(payload: CreatePlatformUserRequest | UpdatePlatformUserRequest) {
+  if (saving.value) return
   saving.value = true
   try {
     if (selected.value) await updateUser(selected.value.userId, payload)
@@ -156,7 +158,7 @@ async function submitUser(payload: CreatePlatformUserRequest | UpdatePlatformUse
 }
 
 async function submitPassword(password: string) {
-  if (!selected.value) return
+  if (!selected.value || saving.value) return
   saving.value = true
   try {
     await resetUserPassword(selected.value.userId, password)
@@ -199,6 +201,8 @@ onMounted(async () => {
 })
 
 watch(accountType, (value) => {
+  users.value = []
+  total.value = 0
   editorOpen.value = false
   passwordOpen.value = false
   statusTarget.value = undefined
@@ -226,7 +230,7 @@ watch(accountType, (value) => {
       @page-size-change="changePageSize"
     >
       <template #toolbar-actions>
-        <Button type="button" @click="openCreate">{{ pageConfig.createLabel }}</Button>
+        <Button v-if="canCreate" type="button" @click="openCreate">{{ pageConfig.createLabel }}</Button>
       </template>
       <template #cell-identity="{ row }">
         <div class="identity-cell">

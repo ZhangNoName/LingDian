@@ -5,7 +5,7 @@ import type { InventoryItemContract, InventoryPage } from '@lingdian/contracts'
 import { Button } from '@lingdian/console-ui/button'
 import { Input } from '@lingdian/console-ui/input'
 import { Textarea } from '@lingdian/console-ui/textarea'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@lingdian/console-ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@lingdian/console-ui/dialog'
 import { listInventory } from '@/services/inventory'
 import { createStocktake } from '@/services/stocktakes'
 import { useStocktakeLocale, errorKey, type Key } from './locale'
@@ -97,63 +97,65 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <Dialog :open="open" @update:open="close"
-    ><DialogContent class="max-h-[92dvh] max-w-2xl overflow-y-auto" :close-label="t('close')" :close-disabled="saving"
-      ><DialogHeader
+    ><DialogContent class="max-h-[92dvh] max-w-2xl grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] overflow-hidden" :close-label="t('close')" :close-disabled="saving"
+      ><DialogHeader class="min-w-0 pe-10"
         ><DialogTitle>{{ t('new') }}</DialogTitle
         ><DialogDescription>{{ t('createHint') }}</DialogDescription></DialogHeader
       >
-      <form class="grid min-w-0 gap-4" @submit.prevent="submit">
-        <fieldset class="grid min-w-0 gap-4" :disabled="saving">
-          <label>{{ t('name') }}<Input v-model="title" required maxlength="120" /></label
-          ><label>{{ t('reason') }}<Textarea v-model="note" required maxlength="240" rows="2" /></label>
-          <div class="flex items-end gap-2">
-            <label class="grow"
-              >{{ t('search')
-              }}<Input v-model="keyword" type="search" maxlength="120" @keydown.enter.prevent="search" /></label
-            ><Button type="button" variant="outline" :disabled="loading" @click="search">{{ t('find') }}</Button>
-          </div>
-          <p v-if="loading" role="status" class="help">{{ t('loading') }}</p>
-          <ul v-else class="grid max-h-52 gap-2 overflow-y-auto border p-2">
-            <li v-for="item in result?.items" :key="item.id" class="flex items-center justify-between gap-3 text-sm">
-              <span class="min-w-0 break-words"
-                >{{ item.name }} <span class="help">{{ item.code }} · {{ item.unit }}</span></span
-              ><Button
-                type="button"
-                size="sm"
-                variant="outline"
-                :aria-label="`${t('add')} ${item.name}`"
-                :disabled="selected.length >= 50 || selected.some((row) => row.id === item.id)"
-                @click="choose(item)"
-                >{{ t('add') }}</Button
-              >
-            </li>
-          </ul>
-          <div class="flex justify-end gap-2">
-            <TablePagination
-              :page="page"
-              :page-size="pageSize"
-              @update:page-size="pageSize = $event; go(1)"
-              :pages="Math.ceil((result?.total ?? 0) / pageSize)"
-              :disabled="loading"
-              @update:page="go($event)"
-            />
-          </div>
-          <p class="text-sm font-medium">{{ t('selected') }}: {{ selected.length }} / 50</p>
-          <ul class="grid gap-2">
-            <li v-for="item in selected" :key="item.id" class="flex items-center justify-between gap-2 text-sm">
-              <span>{{ item.name }} · {{ item.unit }}</span
-              ><Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                :aria-label="`${t('remove')} ${item.name}`"
-                @click="selected = selected.filter((row) => row.id !== item.id)"
-                >{{ t('remove') }}</Button
-              >
-            </li>
-          </ul>
-        </fieldset>
-        <p v-if="error" role="alert" class="error">{{ t(error) }}</p>
+      <form class="grid min-w-0 gap-4 min-h-0 grid-rows-[minmax(0,1fr)_auto]" @submit.prevent="submit">
+        <DialogBody>
+          <fieldset class="grid min-w-0 gap-4" :disabled="saving">
+            <label>{{ t('name') }}<Input v-model="title" required maxlength="120" /></label
+            ><label>{{ t('reason') }}<Textarea v-model="note" required maxlength="240" rows="2" /></label>
+            <div class="flex items-end gap-2">
+              <label class="grow"
+                >{{ t('search')
+                }}<Input v-model="keyword" type="search" maxlength="120" @keydown.enter.prevent="search" /></label
+              ><Button type="button" variant="outline" :disabled="loading" @click="search">{{ t('find') }}</Button>
+            </div>
+            <p v-if="loading" role="status" class="help">{{ t('loading') }}</p>
+            <ul v-else class="grid max-h-52 gap-2 overflow-y-auto border p-2">
+              <li v-for="item in result?.items" :key="item.id" class="flex items-center justify-between gap-3 text-sm">
+                <span class="min-w-0 break-words"
+                  >{{ item.name }} <span class="help">{{ item.code }} · {{ item.unit }}</span></span
+                ><Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  :aria-label="`${t('add')} ${item.name}`"
+                  :disabled="selected.length >= 50 || selected.some((row) => row.id === item.id)"
+                  @click="choose(item)"
+                  >{{ t('add') }}</Button
+                >
+              </li>
+            </ul>
+            <div class="flex justify-end gap-2">
+              <TablePagination
+                :page="page"
+                :page-size="pageSize"
+                @update:page-size="pageSize = $event; go(1)"
+                :pages="Math.ceil((result?.total ?? 0) / pageSize)"
+                :disabled="loading"
+                @update:page="go($event)"
+              />
+            </div>
+            <p class="text-sm font-medium">{{ t('selected') }}: {{ selected.length }} / 50</p>
+            <ul class="grid gap-2">
+              <li v-for="item in selected" :key="item.id" class="flex items-center justify-between gap-2 text-sm">
+                <span>{{ item.name }} · {{ item.unit }}</span
+                ><Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  :aria-label="`${t('remove')} ${item.name}`"
+                  @click="selected = selected.filter((row) => row.id !== item.id)"
+                  >{{ t('remove') }}</Button
+                >
+              </li>
+            </ul>
+          </fieldset>
+          <p v-if="error" role="alert" class="error">{{ t(error) }}</p>
+        </DialogBody>
         <div class="flex justify-end gap-2 border-t pt-4">
           <Button type="button" variant="outline" :disabled="saving" @click="close(false)">{{ t('cancel') }}</Button
           ><Button :disabled="saving || !selected.length">{{ t(saving ? 'saving' : 'create') }}</Button>

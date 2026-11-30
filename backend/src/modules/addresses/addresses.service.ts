@@ -54,9 +54,6 @@ export class AddressesService {
 
   async update(userId: string, addressId: string, input: UpdateUserAddressRequest): Promise<UserAddress> {
     const normalized = normalizeAddress(input);
-    if (![normalized.recipientName, normalized.provinceName, normalized.cityName, normalized.countyName, normalized.detailInfo].every(Boolean)) {
-      throw new BadRequestException('请填写收货人和完整地址。');
-    }
     return this.transactionWithRetry(async (tx) => {
       const owned = await tx.userAddress.findFirst({ where: { id: addressId, userId } });
       if (!owned) throw new NotFoundException('Address not found.');
@@ -133,7 +130,7 @@ export class AddressesService {
 }
 
 function normalizeAddress(input: CreateUserAddressRequest): CreateUserAddressRequest {
-  return {
+  const address = {
     recipientName: input.recipientName.trim(),
     phoneNumber: input.phoneNumber.trim(),
     provinceName: input.provinceName.trim(),
@@ -144,6 +141,10 @@ function normalizeAddress(input: CreateUserAddressRequest): CreateUserAddressReq
     postalCode: input.postalCode.trim(),
     nationalCode: input.nationalCode.trim(),
   };
+  if (![address.recipientName, address.provinceName, address.cityName, address.countyName, address.detailInfo].every(Boolean)) {
+    throw new BadRequestException('请填写收货人和完整地址。');
+  }
+  return address;
 }
 
 function toContract(row: AddressRecord): UserAddress {

@@ -125,8 +125,9 @@ function restoreTriggerFocus(event: Event) {
       </PopoverAnchor>
       <PopoverContent
         align="start"
-        class="w-auto p-0"
+        class="max-h-(--reka-popover-content-available-height) w-auto overflow-y-auto overscroll-contain p-0"
         :portal-to="portalTo"
+        :collision-boundary="portalTo"
         :aria-label="labels.calendar"
         @escape-key-down="returnFocus = true"
         @close-auto-focus="restoreTriggerFocus"

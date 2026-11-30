@@ -5,7 +5,7 @@ import { ProductStatus, SelectionMode, SelectionOptionType } from '@lingdian/db'
 import { ProductsService } from './products.service';
 import { ProductConfigurationService } from './product-configuration.service';
 import {
-  PRODUCT_MANAGEMENT_INCLUDE,
+  productManagementInclude,
   productMenuInclude,
 } from './product-query-shapes';
 
@@ -57,7 +57,7 @@ const productRecord = {
   type: 'SINGLE',
   status: 'DRAFT',
   categoryId: 'category-1',
-  category: { id: 'category-1', name: '饮品' },
+  category: { id: 'category-1', name: '饮品', storeId: 'store-1' },
   imageUrl: '/uploads/products/latte.jpg',
   price: 18,
   stock: 0,
@@ -223,28 +223,32 @@ test('selection configuration rejects impossible selection rules before writing'
 });
 
 test('management details retain disabled bindings and options while the public menu filters them', () => {
-  const managementSkuBindings = (PRODUCT_MANAGEMENT_INCLUDE.skus.include as any).selectionBindings;
-  const managementProductBindings = PRODUCT_MANAGEMENT_INCLUDE.selectionBindings as any;
+  const management = productManagementInclude([primaryStoreId]);
+  const managementSkuBindings = management.skus.include.selectionBindings;
+  const managementProductBindings = management.selectionBindings;
   const menu = productMenuInclude(primaryStoreId);
   const menuSkuBindings = menu.skus.include.selectionBindings;
   const menuProductBindings = menu.selectionBindings;
 
-  assert.equal(managementSkuBindings.where, undefined);
-  assert.equal(managementSkuBindings.include.group.include.options.where, undefined);
-  assert.equal(managementProductBindings.where, undefined);
-  assert.equal(managementProductBindings.include.group.include.options.where, undefined);
+  for (const bindings of [managementSkuBindings, managementProductBindings]) {
+    const storeId = { in: [primaryStoreId] };
+    assert.deepEqual(bindings.where, { group: { storeId } });
+    assert.deepEqual(bindings.include.group.include.options.where, {
+      OR: [{ referencedSkuId: null }, { referencedSku: { product: { storeId } } }],
+    });
+  }
   assert.deepEqual(menu.skus.where, { isActive: true });
-  assert.deepEqual(menuSkuBindings.where, { isEnabled: true, group: { isActive: true } });
+  assert.deepEqual(menuSkuBindings.where, { isEnabled: true, group: { storeId: primaryStoreId, isActive: true } });
   const available = {
     isActive: true,
     OR: [
-      { optionType: 'VALUE' },
+      { optionType: 'VALUE', OR: [{ referencedSkuId: null }, { referencedSku: { product: { storeId: primaryStoreId } } }] },
       { optionType: 'VARIANT', referencedSku: { isActive: true, product: { storeId: primaryStoreId, status: 'ACTIVE' } } },
     ],
   };
   assert.deepEqual(menuSkuBindings.include.group.include.options.where, available);
   assert.deepEqual(menuProductBindings.include.group.include.options.where, available);
-  assert.deepEqual(menuProductBindings.where, { isEnabled: true, group: { isActive: true } });
+  assert.deepEqual(menuProductBindings.where, { isEnabled: true, group: { storeId: primaryStoreId, isActive: true } });
 });
 
 test('a newly created variant explicitly marked default remains the default', async () => {
@@ -273,6 +277,29 @@ test('a newly created variant explicitly marked default remains the default', as
   assert.equal(selectedDefaultId, 'sku-2');
 });
 
+test('editing an old foreign group binding creates a local group and leaves the original group alone', async () => {
+  let savedBinding: any;
+  const tx = {
+    productSelectionGroup: {
+      findMany: async () => [{ id: 'binding', groupId: 'foreign-group', group: { storeId: 'other-store' } }],
+      update: async ({ data }: any) => { savedBinding = data; return { id: 'binding' }; },
+    },
+    selectionGroup: {
+      create: async ({ data }: any) => {
+        assert.equal(data.storeId, 'store-1');
+        return { id: 'local-group' };
+      },
+      update: async () => assert.fail('a foreign group must never be edited'),
+    },
+    selectionOption: { findMany: async () => [], updateMany: async () => ({ count: 0 }) },
+  };
+  const configuration = new ProductConfigurationService({} as never);
+  await (configuration as any).syncSelectionBindings(tx, 'store-1', 'product-1', {
+    selection_groups: [{ id: 'binding', scope: 'PRODUCT', group: { id: 'foreign-group', name: '口味', options: [] } }],
+  }, new Map());
+  assert.equal(savedBinding.groupId, 'local-group');
+});
+
 test('product list is paginated and returns lightweight rows without nested option payloads', async () => {
   let findQuery: any;
   let countWhere: any;
@@ -283,7 +310,7 @@ test('product list is paginated and returns lightweight rows without nested opti
         return [{
           id: 'product-1', storeId: 'store-1', categoryId: 'category-1', name: '拿铁', description: '热饮',
           imageUrl: null, type: 'SINGLE', status: 'ACTIVE', price: 18, stock: 10, isFeatured: false,
-          category: { name: '饮品' }, _count: { selectionBindings: 1 },
+          category: { name: '饮品', storeId: 'other-store' }, _count: { selectionBindings: 1 },
           skus: [{
             id: 'sku-1', productId: 'product-1', skuName: '默认', price: 18, stockCount: 10,
             isDefault: true, isActive: true, _count: { selectionBindings: 2 },
@@ -307,6 +334,8 @@ test('product list is paginated and returns lightweight rows without nested opti
   assert.equal(findQuery.select.selectionBindings, undefined);
   assert.equal(result.total, 31);
   assert.equal(result.items[0].selection_group_count, 3);
+  assert.equal(result.items[0].category, '');
+  assert.equal(result.items[0].category_id, '');
   assert.equal('selection_groups' in result.items[0], false);
 });
 

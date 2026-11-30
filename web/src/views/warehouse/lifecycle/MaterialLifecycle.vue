@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import DataActionButton from '@/components/DataActionButton.vue'
+import { Disclosure } from '@lingdian/console-ui/collapsible'
+import { computed, onBeforeUnmount, ref, watch, useId } from 'vue'
 import type { InventoryItemContract, InventoryUsageRow, InventoryUsageView } from '@lingdian/contracts'
 import { Button } from '@lingdian/console-ui/button'
 import { Textarea } from '@lingdian/console-ui/textarea'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@lingdian/console-ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@lingdian/console-ui/dialog'
 import { changeInventoryLifecycle, inventoryItemDetail } from '@/services/inventory'
 import MaterialUsage from './MaterialUsage.vue'
 import RelatedRecordDialog from './RelatedRecordDialog.vue'
 import { useUsageLocale } from './usage-locale'
 import { lifecycleError, useLifecycleLocale, type LifecycleKey } from './locale'
+const formId = useId()
 const props = defineProps<{ item?: InventoryItemContract; storeId: string; storeName: string }>(),
   emit = defineEmits<{ close: []; saved: [] }>()
 const { locale, t } = useLifecycleLocale(),
@@ -113,86 +116,76 @@ onBeforeUnmount(() => {
 <template>
   <Dialog :open="!!item && !inspecting" @update:open="close"
     ><DialogContent
-      class="max-h-[90dvh] max-w-lg overflow-y-auto"
+      class="max-h-[90dvh] max-w-lg grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
       :close-label="t('close')"
       :close-disabled="busy"
       @escape-key-down="busy && $event.preventDefault()"
       @interact-outside="busy && $event.preventDefault()"
-      ><DialogHeader
+      ><DialogHeader class="min-w-0 pe-10"
         ><DialogTitle>{{ t(desired ? 'restoreTitle' : 'archiveTitle') }} · {{ current?.name }}</DialogTitle
         ><DialogDescription>{{ current?.code }} · {{ current?.unit }}</DialogDescription></DialogHeader
       >
-      <p class="text-sm leading-6 text-muted-foreground">
-        {{ t(desired ? 'restoreHint' : 'archiveHint') }}
-      </p>
-      <dl v-if="current" class="grid grid-cols-2 gap-3 border p-3 text-sm">
-        <div>
-          <dt class="text-xs text-muted-foreground">{{ t('quantity') }}</dt>
-          <dd class="mt-1 break-words tabular-nums">
-            {{ current.quantity.toLocaleString(locale) }} {{ current.unit }}
-          </dd>
-        </div>
-        <div>
-          <dt class="text-xs text-muted-foreground">{{ t('reserved') }}</dt>
-          <dd class="mt-1 break-words tabular-nums">
-            {{ (current.reservedQuantity ?? 0).toLocaleString(locale) }} {{ current.unit }}
-          </dd>
-        </div>
-      </dl>
-      <p v-if="!desired" class="text-xs leading-5 text-muted-foreground">{{ t('conditions') }}</p>
-      <p v-if="current?.lifecycleChangedAt" class="break-words text-xs leading-5 text-muted-foreground">
-        {{ t('changed') }}: {{ new Date(current.lifecycleChangedAt).toLocaleString(locale) }} · {{ t('actor') }}:
-        {{ current.lifecycleActorId }}<br />{{ current.lifecycleReason }}
-      </p>
-      <div class="grid min-w-0 gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          class="justify-self-start"
-          :disabled="busy"
-          :aria-expanded="showUsage"
-          aria-controls="material-related-records"
-          @click="showUsage = !showUsage"
-          >{{ ut(showUsage ? 'hide' : 'show') }}</Button
-        ><MaterialUsage
-          v-if="showUsage && current"
-          id="material-related-records"
-          :item-id="current.id"
-          :store-id="storeId"
-          :store-name="storeName"
-          :view="usageView"
-          :page="usagePage"
-          :disabled="busy"
-          :revision="revision"
-          @change="usageChange"
-          @inspect="inspect"
-        />
-      </div>
-      <p v-if="done" role="status" class="text-sm">{{ t('done') }}</p>
-      <form v-else class="grid gap-4" @submit.prevent="submit">
-        <label class="grid gap-2 text-sm"
-          >{{ t('reason')
-          }}<Textarea
-            v-model="reason"
-            required
-            maxlength="240"
-            rows="3"
+      <DialogBody>
+        <p class="text-sm leading-6 text-muted-foreground">
+          {{ t(desired ? 'restoreHint' : 'archiveHint') }}
+        </p>
+        <dl v-if="current" class="grid grid-cols-2 gap-3 border p-3 text-sm">
+          <div>
+            <dt class="text-xs text-muted-foreground">{{ t('quantity') }}</dt>
+            <dd class="mt-1 break-words tabular-nums">
+              {{ current.quantity.toLocaleString(locale) }} {{ current.unit }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs text-muted-foreground">{{ t('reserved') }}</dt>
+            <dd class="mt-1 break-words tabular-nums">
+              {{ (current.reservedQuantity ?? 0).toLocaleString(locale) }} {{ current.unit }}
+            </dd>
+          </div>
+        </dl>
+        <p v-if="!desired" class="text-xs leading-5 text-muted-foreground">{{ t('conditions') }}</p>
+        <p v-if="current?.lifecycleChangedAt" class="break-words text-xs leading-5 text-muted-foreground">
+          {{ t('changed') }}: {{ new Date(current.lifecycleChangedAt).toLocaleString(locale) }} · {{ t('actor') }}:
+          {{ current.lifecycleActorId }}<br />{{ current.lifecycleReason }}
+        </p>
+        <Disclosure v-model:open="showUsage" :disabled="busy">
+          <template #label>{{ ut(showUsage ? 'hide' : 'show') }}</template>
+          <MaterialUsage
+            v-if="current"
+            :item-id="current.id"
+            :store-id="storeId"
+            :store-name="storeName"
+            :view="usageView"
+            :page="usagePage"
             :disabled="busy"
-            class="min-w-0 border bg-card px-3 py-2 text-sm"
+            :revision="revision"
+            @change="usageChange"
+            @inspect="inspect"
           />
-        </label>
-        <p v-if="error" role="alert" class="text-sm leading-6 text-destructive">{{ t(error) }}</p>
-        <div class="flex flex-wrap justify-end gap-2">
-          <Button v-if="error" type="button" variant="outline" :disabled="busy" @click="read">{{
-            t(reading ? 'reading' : 'read')
-          }}</Button
-          ><Button type="button" variant="ghost" :disabled="busy" @click="close">{{ t('cancel') }}</Button
-          ><Button type="submit" :disabled="busy || !reason.trim()">{{
-            t(saving ? 'saving' : desired ? 'confirmRestore' : 'confirmArchive')
-          }}</Button>
-        </div>
-      </form>
+        </Disclosure>
+        <p v-if="done" role="status" class="text-sm">{{ t('done') }}</p>
+        <form :id="formId" v-else class="grid gap-4" @submit.prevent="submit">
+          <label class="grid gap-2 text-sm"
+            >{{ t('reason')
+            }}<Textarea
+              v-model="reason"
+              required
+              maxlength="240"
+              rows="3"
+              :disabled="busy"
+              class="min-w-0 border bg-card px-3 py-2 text-sm"
+            />
+          </label>
+          <p v-if="error" role="alert" class="text-sm leading-6 text-destructive">{{ t(error) }}</p>
+        </form>
+      </DialogBody>
+      <div v-if="!done" class="flex flex-wrap justify-end gap-2">
+        <DataActionButton v-if="error" action="refresh" :label="t(reading ? 'reading' : 'read')" :disabled="busy" @click="read" />
+        <Button type="button" variant="ghost" :disabled="busy" @click="close">{{ t('cancel') }}</Button
+        ><Button :form="formId" type="submit" :disabled="busy || !reason.trim()">{{
+          t(saving ? 'saving' : desired ? 'confirmRestore' : 'confirmArchive')
+        }}</Button>
+      </div>
       <Button v-if="done" variant="outline" class="justify-self-end" @click="close">{{ t('close') }}</Button>
     </DialogContent></Dialog
   >

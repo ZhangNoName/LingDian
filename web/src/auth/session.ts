@@ -8,18 +8,25 @@ let accessToken: string | undefined
 let accessTokenExpiresAt = 0
 let currentUser: AuthenticatedUser | undefined
 let unauthorizedHandler: () => void | Promise<void> = redirectBrowserToLogin
+let sessionVersion = 0
 let refreshPromise: Promise<boolean> | undefined
 let memoryDeviceId: string | undefined
 const DEVICE_STORAGE_KEY = 'lingdian-merchant-device-id'
 
 export const merchantSession = {
+  getSessionVersion(): number {
+    return sessionVersion
+  },
+
   acceptLogin(tokens: AuthTokens): void {
     if (!isMerchantSession(tokens.user)) {
       this.clear()
       throw new Error('Merchant session required.')
     }
-    if (currentUser?.sessionId !== tokens.user.sessionId || currentUser?.userId !== tokens.user.userId)
+    if (currentUser?.sessionId !== tokens.user.sessionId || currentUser?.userId !== tokens.user.userId) {
+      sessionVersion++
       clearMerchantViewData()
+    }
     accessToken = tokens.access_token
     accessTokenExpiresAt = Date.now() + tokens.expires_in * 1000
     currentUser = tokens.user
@@ -36,6 +43,7 @@ export const merchantSession = {
   },
 
   clear(): void {
+    sessionVersion++
     accessToken = undefined
     accessTokenExpiresAt = 0
     currentUser = undefined
@@ -148,26 +156,28 @@ export const merchantSession = {
 
   async refresh(): Promise<boolean> {
     if (refreshPromise) return refreshPromise
-    refreshPromise = withBrowserRefreshLock('lingdian-merchant-refresh', refreshMerchantSession).finally(() => {
+    const version = sessionVersion
+    refreshPromise = withBrowserRefreshLock('lingdian-merchant-refresh', () => refreshMerchantSession(version)).finally(() => {
       refreshPromise = undefined
     })
     return refreshPromise
   },
 
   async logout(): Promise<void> {
+    const version = sessionVersion
     try {
       let token = this.getAccessToken()
       if (!token && currentUser && (await this.refresh())) token = this.getAccessToken()
-      if (token) {
+      if (token && version === sessionVersion) {
         let response = await postLogout(token)
-        if (response.status === 401 && (await this.refresh())) {
+        if (response.status === 401 && version === sessionVersion && (await this.refresh())) {
           const refreshedToken = this.getAccessToken()
-          if (refreshedToken) response = await postLogout(refreshedToken)
+          if (refreshedToken && version === sessionVersion) response = await postLogout(refreshedToken)
         }
         if (response.status !== 401 && !response.ok) throw new Error('服务端退出失败')
       }
     } finally {
-      this.clear()
+      if (version === sessionVersion) this.clear()
     }
   },
 
@@ -177,8 +187,10 @@ export const merchantSession = {
 }
 
 async function requireAccessToken(): Promise<string> {
+  if (!currentUser) throw new Error('Please sign in again.')
+  const version = sessionVersion
   let token = merchantSession.getAccessToken()
-  if (!token && (await merchantSession.refresh())) token = merchantSession.getAccessToken()
+  if (!token && (await merchantSession.refresh()) && version === sessionVersion) token = merchantSession.getAccessToken()
   if (!token) throw new Error('Please sign in again.')
   return token
 }
@@ -191,20 +203,28 @@ function postLogout(token: string): Promise<Response> {
   })
 }
 
-async function refreshMerchantSession(): Promise<boolean> {
+async function refreshMerchantSession(version: number): Promise<boolean> {
+  if (version !== sessionVersion) return false
+  const previous = currentUser
   const response = await fetch(apiUrl('/auth/refresh'), {
     method: 'POST',
     headers: authHeaders(),
     credentials: 'include',
-    body: '{}',
+    body: JSON.stringify({ audience: 'merchant-api', sessionId: previous?.sessionId }),
   })
 
+  if (version !== sessionVersion) return false
   if (response.status === 401) {
     await merchantSession.handleUnauthorized()
     return false
   }
 
   const tokens = await readAuthTokens(response)
+  if (version !== sessionVersion) return false
+  if (previous && (previous.sessionId !== tokens.user.sessionId || previous.userId !== tokens.user.userId)) {
+    await merchantSession.handleUnauthorized()
+    return false
+  }
   try {
     merchantSession.acceptLogin(tokens)
     return true

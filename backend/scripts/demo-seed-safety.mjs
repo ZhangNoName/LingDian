@@ -1,3 +1,5 @@
+import { targetsPreviewDatabase } from '@lingdian/db';
+
 const ALLOWED_DEMO_SEED_ENVIRONMENTS = new Set(['development', 'test']);
 
 export function assertDemoSeedAllowed(env = process.env) {
@@ -8,6 +10,9 @@ export function assertDemoSeedAllowed(env = process.env) {
   }
   if (env.ALLOW_DEMO_SEED !== 'true') {
     throw new Error('The destructive demo seed requires ALLOW_DEMO_SEED=true.');
+  }
+  if (targetsPreviewDatabase(env.DATABASE_URL ?? '')) {
+    throw new Error('The destructive demo seed cannot run on the shared preview database.');
   }
 }
 

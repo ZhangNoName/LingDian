@@ -21,9 +21,8 @@ export function resolveAssetUrl(url?: string | null) {
   return buildAssetUrl(url);
 }
 
-function requestOnce<T>(path: string, options: RequestConfig): Promise<T> {
+function requestOnce<T>(path: string, options: RequestConfig, token?: string): Promise<T> {
   const { method, requiresAuth: _requiresAuth, header: customHeader, ...requestOptions } = options;
-  const token = options.requiresAuth === false ? undefined : customerAuth.getAccessToken();
   return requestApiEnvelope<T>({
     ...requestOptions,
     path,
@@ -48,24 +47,27 @@ function requestOnce<T>(path: string, options: RequestConfig): Promise<T> {
   });
 }
 
-export async function request<T>(path: string, options: RequestConfig = {}): Promise<T> {
-  const page = options.requiresAuth === false ? undefined : currentCustomerPage();
+export function request<T>(path: string, options: RequestConfig = {}): Promise<T> {
+  if (options.requiresAuth === false) return requestOnce<T>(path, options);
+  return withCustomerSession((token) => requestOnce<T>(path, options, token));
+}
+
+export async function withCustomerSession<T>(operation: (token?: string) => Promise<T>): Promise<T> {
+  const page = currentCustomerPage();
   const sessionVersion = customerAuth.getSessionVersion();
-  const sentAccessToken = options.requiresAuth === false ? undefined : customerAuth.getAccessToken();
-  async function send(): Promise<T> {
-    const response = await requestOnce<T>(path, options);
-    if (options.requiresAuth !== false && sessionVersion !== customerAuth.getSessionVersion()) {
+  const sentAccessToken = customerAuth.getAccessToken();
+  async function send(token?: string): Promise<T> {
+    const response = await operation(token);
+    if (sessionVersion !== customerAuth.getSessionVersion()) {
       throw new RequestError("登录账号已变更，请刷新后重试。");
     }
     return response;
   }
   try {
-    return await send();
+    return await send(sentAccessToken);
   } catch (error) {
     if (!(error instanceof RequestError) || error.statusCode !== 401) throw error;
-    if (options.requiresAuth === false || sessionVersion !== customerAuth.getSessionVersion()) {
-      throw error;
-    }
+    if (sessionVersion !== customerAuth.getSessionVersion()) throw error;
 
     // A native 401 received for a token that was locally still valid is a
     // server-side rejection, not ordinary expiry. Do not silently undo logout,
@@ -85,7 +87,7 @@ export async function request<T>(path: string, options: RequestConfig = {}): Pro
     if (sessionVersion !== customerAuth.getSessionVersion()) throw error;
 
     try {
-      return await send();
+      return await send(customerAuth.getAccessToken());
     } catch (retryError) {
       if (retryError instanceof RequestError && retryError.statusCode === 401 && sessionVersion === customerAuth.getSessionVersion()) {
         if (usesBrowserCookieTransport()) customerAuth.clear();

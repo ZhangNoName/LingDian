@@ -126,7 +126,9 @@ if [[ -n "$intent_sha" ]]; then
   [[ "$intent_sha" == "$current_sha" ]] ||
     die "Observability deployment intent belongs to $intent_sha, not current release $current_sha"
 elif is_true "$(dotenv_get OBSERVABILITY_ENABLED "$ENV_FILE" true)"; then
-  die "Observability deployment intent is missing for current release $current_sha; refusing an untracked monitoring handoff"
+  [[ $(state_read observability-current) == "$current_sha" ]] ||
+    die "Observability deployment intent is missing for current release $current_sha; refusing an untracked monitoring handoff"
+  require_observability_transaction_clear 'reapply monitoring configuration'
 fi
 release_dir="$RELEASES_DIR/$current_sha"
 [[ "$LINGDIAN_REPO_ROOT" == "$release_dir" ]] ||
@@ -244,6 +246,11 @@ elif [[ "$existing_observability" == true ]]; then
   die 'Cannot identify the release of the existing observability stack; refusing to replace it'
 fi
 
+# The core phase skips activation for an already healthy release. Start its
+# configuration-only transaction under the same lock as the rollback snapshot.
+if [[ -z "$intent_sha" ]]; then
+  state_write observability-intent "$current_sha"
+fi
 if [[ -n "$pending_sha" ]]; then
   # Reuse the original snapshot. Replacing it with the possibly half-updated
   # live file would turn a SIGKILL between key updates into a fail-open commit.
@@ -313,6 +320,12 @@ upsert_observability_key PUBLIC_MERCHANT_URL "$scheme://$(dotenv_get MERCHANT_DO
 upsert_observability_key PUBLIC_ADMIN_URL "$scheme://$(dotenv_get ADMIN_DOMAIN "$ENV_FILE")/"
 upsert_observability_key PUBLIC_API_READY_URL "$scheme://$(dotenv_get API_DOMAIN "$ENV_FILE")/api/health/ready"
 upsert_observability_key ALERT_WEBHOOK_URL "$(dotenv_get ALERT_WEBHOOK_URL "$ENV_FILE")"
+
+for key in OBSERVABILITY_ALERT_WEBHOOK_URL OBSERVABILITY_ALERT_TOKEN; do
+  if grep -Eq "^[[:space:]]*(export[[:space:]]+)?${key}[[:space:]]*=" "$ENV_FILE"; then
+    upsert_observability_key "$key" "$(dotenv_get "$key" "$ENV_FILE")"
+  fi
+done
 
 log 'Installing/upgrading the persistent observability stack'
 if ! OBSERVABILITY_ENV_FILE="$observability_env" \

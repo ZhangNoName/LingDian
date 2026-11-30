@@ -9,7 +9,7 @@ import { Image } from 'expo-image';
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { selectPhoto } from './photo-picker';
-import { productDescription } from './product-description';
+import { productDescription } from '@lingdian/common';
 import { assetUrl, humanError } from './api';
 import { useApi, useData, useMerchantPaths, useWorkspace } from './context';
 import { money } from './format';

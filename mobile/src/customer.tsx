@@ -11,7 +11,7 @@ import { useWorkspace } from './context';
 import { money } from './format';
 import { availableModes, useMenu } from './menu';
 import { PagedList } from './operations';
-import { productDescription } from './product-description';
+import { productDescription } from '@lingdian/common';
 import { ProductPhoto } from './product-photo';
 import { Badge, Button, Chip, ChipRow, colors, Empty, ErrorLine, Field, Icon, layout, ListRow, Loading, Page, Section } from './ui';
 

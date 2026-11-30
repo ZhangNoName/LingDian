@@ -124,7 +124,7 @@ values = {
     'port': str(url.port or 3306),
     'user': unquote(url.username),
     'password': unquote(url.password),
-    'database': url.path.strip('/'),
+    'database': unquote(url.path.lstrip('/')),
 }
 for name, value in values.items():
     target = Path(output_dir, name)
@@ -151,8 +151,7 @@ PY
   rm -rf -- "$connection_dir"
 fi
 
-gzip -t "$partial/database.sql.gz"
-[[ -s "$partial/database.sql.gz" ]] || die 'Database backup is empty'
+verify_database_dump "$partial/database.sql.gz"
 
 archive_image=$(dotenv_get BACKUP_ARCHIVE_IMAGE "$ENV_FILE" 'busybox:1.37@sha256:9db7b59979c38555a39def84a31fb98b5296952f9e3afd4f6f11f05b07adfab0')
 "${DOCKER[@]}" image inspect "$archive_image" >/dev/null 2>&1 || "${DOCKER[@]}" pull "$archive_image" >/dev/null

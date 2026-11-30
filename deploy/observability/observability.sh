@@ -433,6 +433,10 @@ install_stack() {
   validate_configs
   compose up -d --remove-orphans
   wait_until_healthy
+  # Bind-mounted receiver settings can change while Compose reuses the container.
+  # The reload endpoint returns success only after applying the configuration.
+  compose exec -T alertmanager wget -q -T 15 -O /dev/null --post-data='' http://127.0.0.1:9093/-/reload ||
+    fail 'Alertmanager 未能应用告警配置'
   compose ps
   print_access
 }

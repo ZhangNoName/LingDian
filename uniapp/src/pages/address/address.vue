@@ -45,10 +45,11 @@
 </template>
 
 <script setup lang="ts">
+import { customerAuth } from "@/services/auth";
 import AppActionButton from "@/components/app/AppActionButton.vue";
 import type { CreateUserAddressRequest, UserAddress } from "@lingdian/contracts";
 import { onLoad, onShow } from "@dcloudio/uni-app";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import AppNavBar from "@/components/app/AppNavBar.vue";
 import AddressForm from "@/components/address/AddressForm.vue";
 import Layout from "@/layout/layout.vue";
@@ -64,6 +65,13 @@ const saving = ref(false);
 const saveError = ref("");
 const busyId = ref("");
 const title = computed(() => creating.value ? "新建收货地址" : selecting.value ? "选择收货地址" : "收货地址");
+
+watch(() => customerAuth.getUser()?.userId, () => {
+  addressList.value = [];
+  creating.value = false;
+  loadError.value = "";
+  saveError.value = "";
+});
 
 onLoad((query) => { selecting.value = query?.select === "1"; });
 
@@ -126,7 +134,8 @@ async function setDefault(addressId: string) {
 }
 
 async function removeAddress(addressId: string) {
-  if (!(await confirmDelete())) return;
+  const session = customerAuth.getSessionVersion();
+  if (!(await confirmDelete()) || session !== customerAuth.getSessionVersion()) return;
   busyId.value = addressId;
   try {
     await addresses.remove(addressId);

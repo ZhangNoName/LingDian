@@ -5,7 +5,7 @@ import type { InventoryItemContract, SupplierRecord, ReplenishmentRow } from '@l
 import { Button } from '@lingdian/console-ui/button'
 import { Input } from '@lingdian/console-ui/input'
 import { SearchSelectField } from '@lingdian/console-ui/select'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@lingdian/console-ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@lingdian/console-ui/dialog'
 import { supplierList, createPurchase, replenishmentSnapshot } from '@/services/purchasing'
 import { listInventory } from '@/services/inventory'
 import { errorKey, usePurchasingLocale, type Key } from './locale'
@@ -143,129 +143,131 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <Dialog :open="open" @update:open="close">
-    <DialogContent class="max-h-[92dvh] max-w-3xl overflow-y-auto" :close-label="t('close')" :close-disabled="saving">
-      <DialogHeader>
+    <DialogContent class="max-h-[92dvh] max-w-3xl grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] overflow-hidden" :close-label="t('close')" :close-disabled="saving">
+      <DialogHeader class="min-w-0 pe-10">
         <DialogTitle>{{ t('newOrder') }}</DialogTitle>
         <DialogDescription>{{ t('creationHint') }}</DialogDescription>
       </DialogHeader>
-      <form class="purchase-form" @submit.prevent="submit">
-        <fieldset :disabled="saving" class="grid min-w-0 gap-4">
-          <div class="flex items-end gap-2">
-            <label class="grow">
-              {{ t('supplierSearch') }}
-              <Input
-                v-model="supplierKeyword"
-                @keydown.enter.prevent="lookup('supplier')"
-                type="search"
-                maxlength="120"
-              />
-            </label>
-            <Button type="button" variant="outline" :disabled="finding" @click="lookup('supplier')">
-              {{ t('find') }}
-            </Button>
-          </div>
-          <label>
-            {{ t('supplier') }}
-            <SearchSelectField
-              v-model="supplier"
-              :aria-label="t('supplier')"
-              required
-              :options="[
-                { value: '', label: t('choose') },
-                ...suppliers.map((record) => ({ value: record.id, label: `${record.code} · ${record.name}` })),
-              ]"
-            />
-          </label>
-          <div class="grid gap-3 sm:grid-cols-2">
-            <MerchantDatePicker :label="t('expectedAt')" v-model="expectedAt" />
+      <form class="purchase-form min-h-0 grid-rows-[minmax(0,1fr)_auto]" @submit.prevent="submit">
+        <DialogBody>
+          <fieldset :disabled="saving" class="grid min-w-0 gap-4">
+            <div class="flex items-end gap-2">
+              <label class="grow">
+                {{ t('supplierSearch') }}
+                <Input
+                  v-model="supplierKeyword"
+                  @keydown.enter.prevent="lookup('supplier')"
+                  type="search"
+                  maxlength="120"
+                />
+              </label>
+              <Button type="button" variant="outline" :disabled="finding" @click="lookup('supplier')">
+                {{ t('find') }}
+              </Button>
+            </div>
             <label>
-              {{ t('note') }}
-              <Input v-model="note" maxlength="240" />
-            </label>
-          </div>
-          <hr />
-          <div class="flex items-end gap-2">
-            <label class="grow">
-              {{ t('materialSearch') }}
-              <Input
-                v-model="materialKeyword"
-                @keydown.enter.prevent="lookup('material')"
-                type="search"
-                maxlength="120"
-              />
-            </label>
-            <Button type="button" variant="outline" :disabled="finding" @click="lookup('material')">
-              {{ t('find') }}
-            </Button>
-          </div>
-          <div class="flex gap-2">
-            <label class="grow">
-              <span class="sr-only">{{ t('material') }}</span>
+              {{ t('supplier') }}
               <SearchSelectField
-                v-model="selectedItem"
-                :aria-label="t('material')"
+                v-model="supplier"
+                :aria-label="t('supplier')"
+                required
                 :options="[
                   { value: '', label: t('choose') },
-                  ...items.map((item) => ({ value: item.id, label: `${item.code} · ${item.name} (${item.unit})`, disabled: lines.some((line) => line.item.id === item.id) })),
+                  ...suppliers.map((record) => ({ value: record.id, label: `${record.code} · ${record.name}` })),
                 ]"
               />
             </label>
-            <Button
-              type="button"
-              variant="outline"
-              :disabled="!selectedItem || lines.length >= 50 || finding"
-              @click="add"
-            >
-              {{ t('add') }}
-            </Button>
-          </div>
-          <p class="help">{{ t('lookupHint') }}</p>
-          <p v-if="finding" role="status" class="help">{{ t('loading') }}</p>
-          <div v-for="line in lines" :key="line.item.id" class="grid gap-3 border p-3 sm:grid-cols-2">
-            <div class="flex items-center justify-between gap-3 sm:col-span-2">
-              <p class="break-words text-sm font-medium">
-                {{ line.item.code }} · {{ line.item.name }} ({{ line.item.unit }})
-              </p>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                :aria-label="`${t('remove')} ${line.item.name}`"
-                @click="lines = lines.filter((value) => value !== line)"
-              >
-                {{ t('remove') }}
+            <div class="grid gap-3 sm:grid-cols-2">
+              <MerchantDatePicker :label="t('expectedAt')" v-model="expectedAt" />
+              <label>
+                {{ t('note') }}
+                <Input v-model="note" maxlength="240" />
+              </label>
+            </div>
+            <hr />
+            <div class="flex items-end gap-2">
+              <label class="grow">
+                {{ t('materialSearch') }}
+                <Input
+                  v-model="materialKeyword"
+                  @keydown.enter.prevent="lookup('material')"
+                  type="search"
+                  maxlength="120"
+                />
+              </label>
+              <Button type="button" variant="outline" :disabled="finding" @click="lookup('material')">
+                {{ t('find') }}
               </Button>
             </div>
-            <p class="help sm:col-span-2">
-              {{ t('pending') }}: {{ line.pendingQuantity }} {{ line.item.unit }} · {{ t('pendingHint') }}
-            </p>
-            <label>
-              {{ t('quantity') }}
-              <Input
-                v-model.number="line.quantity"
-                :aria-label="`${t('quantity')} ${line.item.name}`"
-                type="number"
-                min="0.001"
-                max="999999"
-                step="0.001"
-                required
-              />
-            </label>
-            <label>
-              {{ t('unitPrice') }}
-              <Input
-                v-model.number="line.unitPrice"
-                :aria-label="`${t('unitPrice')} ${line.item.name}`"
-                type="number"
-                min="0"
-                max="999999.99"
-                step="0.01"
-                required
-              />
-            </label>
-          </div>
-        </fieldset>
-        <p v-if="error" role="alert" class="error">{{ t(error) }}</p>
+            <div class="flex gap-2">
+              <label class="grow">
+                <span class="sr-only">{{ t('material') }}</span>
+                <SearchSelectField
+                  v-model="selectedItem"
+                  :aria-label="t('material')"
+                  :options="[
+                    { value: '', label: t('choose') },
+                    ...items.map((item) => ({ value: item.id, label: `${item.code} · ${item.name} (${item.unit})`, disabled: lines.some((line) => line.item.id === item.id) })),
+                  ]"
+                />
+              </label>
+              <Button
+                type="button"
+                variant="outline"
+                :disabled="!selectedItem || lines.length >= 50 || finding"
+                @click="add"
+              >
+                {{ t('add') }}
+              </Button>
+            </div>
+            <p class="help">{{ t('lookupHint') }}</p>
+            <p v-if="finding" role="status" class="help">{{ t('loading') }}</p>
+            <div v-for="line in lines" :key="line.item.id" class="grid gap-3 border p-3 sm:grid-cols-2">
+              <div class="flex items-center justify-between gap-3 sm:col-span-2">
+                <p class="break-words text-sm font-medium">
+                  {{ line.item.code }} · {{ line.item.name }} ({{ line.item.unit }})
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  :aria-label="`${t('remove')} ${line.item.name}`"
+                  @click="lines = lines.filter((value) => value !== line)"
+                >
+                  {{ t('remove') }}
+                </Button>
+              </div>
+              <p class="help sm:col-span-2">
+                {{ t('pending') }}: {{ line.pendingQuantity }} {{ line.item.unit }} · {{ t('pendingHint') }}
+              </p>
+              <label>
+                {{ t('quantity') }}
+                <Input
+                  v-model.number="line.quantity"
+                  :aria-label="`${t('quantity')} ${line.item.name}`"
+                  type="number"
+                  min="0.001"
+                  max="999999"
+                  step="0.001"
+                  required
+                />
+              </label>
+              <label>
+                {{ t('unitPrice') }}
+                <Input
+                  v-model.number="line.unitPrice"
+                  :aria-label="`${t('unitPrice')} ${line.item.name}`"
+                  type="number"
+                  min="0"
+                  max="999999.99"
+                  step="0.01"
+                  required
+                />
+              </label>
+            </div>
+          </fieldset>
+          <p v-if="error" role="alert" class="error">{{ t(error) }}</p>
+        </DialogBody>
         <div class="flex justify-end gap-2 border-t pt-4">
           <Button type="button" variant="outline" :disabled="saving" @click="close(false)">{{ t('cancel') }}</Button>
           <Button type="submit" :disabled="saving || finding">{{ t(saving ? 'saving' : 'save') }}</Button>

@@ -5,13 +5,11 @@ import { reportAdminHttpFailure } from '../logging/reporter'
 const API_BASE = import.meta.env.VITE_API_BASE ?? '/api'
 
 export async function adminRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  return requestWithRecovery<T>(path, init, true)
-}
-
-async function requestWithRecovery<T>(path: string, init: RequestInit, canRefresh: boolean): Promise<T> {
+  if (!adminSession.currentUser.value) throw new Error('请先登录')
+  const version = adminSession.getSessionVersion()
   let token = adminSession.getAccessToken()
   if (!token && await adminSession.ensureAccessToken()) token = adminSession.getAccessToken()
-  if (!token) throw new Error('请先登录')
+  if (!token || version !== adminSession.getSessionVersion()) throw new Error('请先登录')
 
   const headers = new Headers(init.headers)
   if (!(init.body instanceof FormData) && !headers.has('Content-Type')) {
@@ -19,16 +17,19 @@ async function requestWithRecovery<T>(path: string, init: RequestInit, canRefres
   }
   headers.set('Authorization', `Bearer ${token}`)
 
-  const response = await fetch(`${API_BASE}${path}`, {
+  const send = () => fetch(`${API_BASE}${path}`, {
     ...init,
     credentials: 'include',
     headers,
   })
 
-  if (response.status === 401 && canRefresh) {
-    const refreshed = await adminSession.refresh()
-    if (!refreshed) throw new Error('请先登录')
-    return requestWithRecovery<T>(path, init, false)
+  let response = await send()
+  if (response.status === 401) {
+    if (version !== adminSession.getSessionVersion() || !(await adminSession.refresh())) throw new Error('请先登录')
+    const refreshed = adminSession.getAccessToken()
+    if (!refreshed || version !== adminSession.getSessionVersion()) throw new Error('请先登录')
+    headers.set('Authorization', `Bearer ${refreshed}`)
+    response = await send()
   }
 
   const route = path.split('?', 1)[0] ?? ''

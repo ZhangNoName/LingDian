@@ -5,7 +5,7 @@ import type { ProductRecordContract, ProductStatus } from '@lingdian/contracts'
 import { catalogStatusActions, catalogStatusBadge } from '../catalog-lifecycle'
 import { Badge } from '@lingdian/console-ui/badge'
 import { Button, IconButton } from '@lingdian/console-ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@lingdian/console-ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@lingdian/console-ui/dialog'
 import { DropdownMenu } from '@lingdian/console-ui/dropdown'
 import { MoreHorizontal } from '@lingdian/icons/web'
 import { updateMerchantProductStatus } from '@/services/products'
@@ -78,20 +78,22 @@ onBeforeUnmount(() => {
 
   <Dialog :open="!!target" @update:open="close">
     <DialogContent
-      class="w-[min(92vw,27rem)]"
+      class="grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden w-[min(92vw,27rem)]"
       :close-label="t('close')"
       :close-disabled="saving"
       @close-auto-focus="restoreFocus"
       @escape-key-down="closeOnEscape"
     >
-      <DialogHeader>
+      <DialogHeader class="min-w-0 pe-10">
         <DialogTitle>{{ actionLabel }}</DialogTitle>
         <DialogDescription>{{ t(target === 'ACTIVE' ? 'publishHint' : 'unpublishHint') }}</DialogDescription>
       </DialogHeader>
-      <RouterLink v-if="target === 'ACTIVE'" class="text-sm text-primary" to="/warehouse?view=recipes">
-        {{ t('recipe') }}
-      </RouterLink>
-      <p v-if="error" role="alert" class="text-sm text-destructive">{{ t(error) }}</p>
+      <DialogBody>
+        <RouterLink v-if="target === 'ACTIVE'" class="text-sm text-primary" to="/warehouse?view=recipes">
+          {{ t('recipe') }}
+        </RouterLink>
+        <p v-if="error" role="alert" class="text-sm text-destructive">{{ t(error) }}</p>
+      </DialogBody>
       <DialogFooter>
         <Button type="button" variant="outline" :disabled="saving" @click="close(false)">{{ t('cancel') }}</Button>
         <Button type="button" :disabled="saving || disabled" @click="submit">

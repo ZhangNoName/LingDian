@@ -29,6 +29,7 @@ test('connector delivery is versioned, idempotent and HMAC signed', async () => 
   await adapter.deliver(event);
 
   assert.equal(captured?.input, 'https://connector.example/events');
+  assert.equal(captured?.init?.redirect, 'error');
   const headers = captured?.init?.headers as Record<string, string>;
   assert.equal(headers['X-LingDian-Event-Id'], 'event-1');
   assert.match(headers['X-LingDian-Signature'], /^sha256=[0-9a-f]{64}$/);

@@ -21,6 +21,12 @@
       </view>
       <CheckoutAddressCard v-else-if="serviceMode === 'delivery'" :address="selectedAddress" @manage="manageAddresses" />
       <CheckoutProductCard :items="checkoutModel.items" :disabled="submitting" @quantity="updateQuantity" />
+      <view v-if="cartIssues.length" class="payment-note" role="alert">
+        <view v-for="issue in cartIssues" :key="issue.id">
+          <text>{{ issue.name }}：{{ issue.message }}</text>
+          <AppActionButton v-if="issue.unavailable" variant="outline" size="small" @activate="updateQuantity(issue.id, 0)">移除</AppActionButton>
+        </view>
+      </view>
       <view class="remark-card">
         <text class="remark-label">订单备注</text>
         <textarea
@@ -44,7 +50,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { customerAuth } from "@/services/auth";
+import { computed, ref, watch } from "vue";
 import { onLoad, onShow } from "@dcloudio/uni-app";
 import AppActionButton from "@/components/app/AppActionButton.vue";
 import AppNavBar from "@/components/app/AppNavBar.vue";
@@ -54,7 +61,8 @@ import CheckoutStoreCard from "@/components/checkout/CheckoutStoreCard.vue";
 import PayBar from "@/components/checkout/PayBar.vue";
 import CheckoutAddressCard from "@/components/checkout/CheckoutAddressCard.vue";
 import { fetchMenu, peekMenu } from "@/services/catalog";
-import { getCartSummary, setCartQuantity } from "@/services/cart";
+import { getCartSummary, refreshCartFromMenu, setCartQuantity, type CartReviewIssue } from "@/services/cart";
+import { RequestError } from "@/services/request";
 import { createOrderFromCart, MAX_ORDER_REMARK_LENGTH } from "@/services/orders";
 import { navigateBackOrRedirect, requireCustomerAuth } from "@/services/auth-navigation";
 import { canCheckout, canSubmitCheckout } from "@/services/checkout-state";
@@ -65,6 +73,7 @@ import type { ServiceMode, StoreSummary } from "@/types/store";
 import type { UserAddress } from "@lingdian/contracts";
 
 const cart = ref<CartSummary>(getCartSummary());
+const cartIssues = ref<CartReviewIssue[]>([]);
 const serviceMode = ref<ServiceMode>("takeaway");
 const addressList = ref<UserAddress[]>([]);
 const addressesLoading = ref(false);
@@ -76,7 +85,7 @@ const storeError = ref("");
 const storeVerified = ref(false);
 const remark = ref("");
 const submitting = ref(false);
-const submitAllowed = computed(() => storeVerified.value && canSubmitCheckout({
+const submitAllowed = computed(() => storeVerified.value && !cartIssues.value.some(issue => issue.unavailable) && canSubmitCheckout({
   itemCount: cart.value.itemCount,
   serviceMode: serviceMode.value,
   addressId: selectedAddress.value?.id,
@@ -93,6 +102,16 @@ const checkoutModel = computed(() => ({
     payableAmount: cart.value.totalAmount,
   },
 }));
+
+watch(() => customerAuth.getUser()?.userId, (_userId, previous) => {
+  if (!previous) return;
+  cart.value = getCartSummary();
+  cartIssues.value = [];
+  addressList.value = [];
+  selectedAddressId.value = "";
+  remark.value = "";
+  addressError.value = "";
+});
 
 onLoad((query) => {
   serviceMode.value = parseServiceMode(query?.mode) ?? "takeaway";
@@ -126,6 +145,9 @@ async function loadStore() {
     const menu = await fetchMenu({ force: true });
     if (request !== storeRequest) return;
     if (menu.paymentRequired === false) throw new Error("门店收款设置暂不可用，请稍后重试");
+    const review = refreshCartFromMenu(menu.productDetails);
+    cart.value = review.cart;
+    cartIssues.value = review.issues;
     store.value = menu.store;
     if (!menu.store.supportModes.includes(serviceMode.value) && menu.store.supportModes[0]) {
       serviceMode.value = menu.store.supportModes[0];
@@ -147,6 +169,7 @@ let addressRequest = 0;
 async function loadAddresses() {
   const request = ++addressRequest;
   addressesLoading.value = true;
+  addressList.value = [];
   addressError.value = "";
   try {
     const list = await addresses.list();
@@ -161,6 +184,7 @@ async function loadAddresses() {
 function updateQuantity(id: string, quantity: number) {
   if (submitting.value) return;
   cart.value = setCartQuantity(id, quantity);
+  if (quantity === 0) cartIssues.value = cartIssues.value.filter(issue => issue.id !== id);
   if (!cart.value.itemCount) uni.redirectTo({ url: buildServiceModeUrl("/pages/order/order", serviceMode.value) });
 }
 
@@ -169,10 +193,11 @@ function goBack() {
 }
 
 async function submitOrder() {
-  if (!submitAllowed.value || submitting.value) return;
+  if (!submitAllowed.value || !store.value || submitting.value) return;
   submitting.value = true;
   try {
     const order = await createOrderFromCart(cart.value, {
+      storeId: store.value.id,
       serviceMode: serviceMode.value,
       addressId: selectedAddress.value?.id,
       remark: remark.value,
@@ -183,6 +208,9 @@ async function submitOrder() {
       fail: () => uni.reLaunch({ url: "/pages/his/his" }),
     });
   } catch (error) {
+    if (error instanceof RequestError && error.statusCode !== undefined && [400, 404, 409].includes(error.statusCode)) {
+      await refreshCheckout();
+    }
     uni.showToast({ title: error instanceof Error ? error.message : "下单失败", icon: "none" });
   } finally {
     submitting.value = false;

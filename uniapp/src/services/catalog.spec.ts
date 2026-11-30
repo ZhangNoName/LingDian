@@ -208,3 +208,22 @@ test("does not let an older request overwrite a newer forced refresh", async () 
   assert.equal((await fetchMenu()).store.name, "新菜单");
   assert.equal(request.mock.calls.length, 2);
 });
+
+test("refreshes expired product details and preserves the real description alongside a legacy notice", async () => {
+  const clock = vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+  const request = vi.fn((options: UniApp.RequestOptions) => {
+    const product = menu.categories[0].products[0];
+    const description = request.mock.calls.length === 1 ? product.description : "含乳制品。商品图片为AI生成示意图，餐品以实际出品为准。";
+    const data = { ...menu, categories: [{ ...menu.categories[0], products: [{ ...product, description }] }] };
+    options.success?.({ statusCode: 200, data: { code: 0, data } } as unknown as UniApp.RequestSuccessCallbackResult);
+  });
+  Object.assign(uni, { request });
+
+  const { getProductDetail, invalidateMenuCache: clearCache } = await import("./catalog");
+  clearCache();
+  expect((await getProductDetail("product-1"))?.description).toBe("热饮");
+  clock.mockReturnValue(1_800_000_060_001);
+  expect((await getProductDetail("product-1"))?.description).toBe("含乳制品。");
+  expect(request).toHaveBeenCalledTimes(2);
+  clearCache();
+});

@@ -49,7 +49,7 @@ type OrderAction = { order: OrderForAction; target: OrderStatus | 'delete' };
 export function Orders({ initial }: { initial?: OrderListSelection }) {
   const api = useApi();
   const active = useScreenActive();
-  const { user, workspace, go, signIn } = useWorkspace();
+  const { user, workspace, go, signIn, routeTitle } = useWorkspace();
   const customer = workspace === 'user';
   const [status, setStatus] = useState(initial?.status);
   const [search, setSearch] = useState('');
@@ -99,7 +99,7 @@ export function Orders({ initial }: { initial?: OrderListSelection }) {
     }}
     contentContainerStyle={layout.list}
     ListHeaderComponent={<View style={layout.stack}>
-      <Text style={layout.heading}>{customer ? '我的订单' : '订单管理'}</Text>
+      {!routeTitle && <Text style={layout.heading}>{customer ? '我的订单' : '订单管理'}</Text>}
       {!customer && <Field label="搜索订单" placeholder="订单号、取餐码、姓名或手机号" value={search} onChangeText={setSearch} maxLength={120} />}
       {!customer && <Button label={advanced ? '收起筛选' : '筛选订单'} icon="options-outline" variant="secondary" onPress={() => setAdvanced(!advanced)} />}
       {!!filterLabel && <Text style={layout.muted}>{filterLabel}</Text>}

@@ -1,13 +1,13 @@
 import { requestData } from '@/lib/api'
 import { apiUrl } from '@/config/api'
 import type {
-  ProductConfigForm,
-  ProductPage,
-  ProductRecord,
-  ProductSkuOption,
-  ProductStats,
+  ProductConfigContract,
+  ProductPageContract,
+  ProductRecordContract,
+  ProductSkuOptionContract,
+  ProductStatsContract,
   ProductType,
-} from '@/views/products/types'
+} from '@lingdian/contracts'
 
 export type ProductListQuery = {
   page: number
@@ -23,23 +23,23 @@ export function buildProductQuery(query: ProductListQuery): string {
   return params.toString()
 }
 
-export function listMerchantProducts(query: ProductListQuery): Promise<ProductPage> {
+export function listMerchantProducts(query: ProductListQuery): Promise<ProductPageContract> {
   return requestData(apiUrl(`/merchant/products?${buildProductQuery(query)}`))
 }
 
-export function getMerchantProductStats(): Promise<ProductStats> {
+export function getMerchantProductStats(): Promise<ProductStatsContract> {
   return requestData(apiUrl('/merchant/products/stats'))
 }
 
-export function listMerchantSkuOptions(): Promise<ProductSkuOption[]> {
+export function listMerchantSkuOptions(): Promise<ProductSkuOptionContract[]> {
   return requestData(apiUrl('/merchant/products/sku-options'))
 }
 
-export function getMerchantProduct(productId: string): Promise<ProductRecord> {
+export function getMerchantProduct(productId: string): Promise<ProductRecordContract> {
   return requestData(apiUrl(`/merchant/products/${encodeURIComponent(productId)}`))
 }
 
-export function saveMerchantProductConfig(productId: string, payload: ProductConfigForm): Promise<ProductRecord> {
+export function saveMerchantProductConfig(productId: string, payload: ProductConfigContract): Promise<ProductRecordContract> {
   return requestData(apiUrl(`/merchant/products/${encodeURIComponent(productId)}/config`), {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -93,21 +93,21 @@ export function createMerchantCategory(
 export function createMerchantProduct(
   storeId: string,
   body: import('@lingdian/contracts').CreateMerchantProduct,
-): Promise<ProductRecord> {
+): Promise<ProductRecordContract> {
   return catalogWrite(`${catalogBase(storeId)}/products`, body)
 }
 export function updateMerchantProductDetails(
   storeId: string,
   id: string,
   body: import('@lingdian/contracts').UpdateMerchantProductDetails,
-): Promise<ProductRecord> {
+): Promise<ProductRecordContract> {
   return catalogWrite(`${catalogBase(storeId)}/products/${encodeURIComponent(id)}/details`, body, 'PATCH')
 }
 export function updateMerchantProductStatus(
   storeId: string,
   id: string,
   body: import('@lingdian/contracts').UpdateMerchantProductStatus,
-): Promise<ProductRecord> {
+): Promise<ProductRecordContract> {
   return catalogWrite(`${catalogBase(storeId)}/products/${encodeURIComponent(id)}/status`, body, 'PATCH')
 }
 

@@ -29,6 +29,9 @@ test('maps application changes to the smallest deployment set', () => {
     admin: false,
     api: true,
   });
+  assert.deepEqual(detectDeploymentTargets(['packages/console-ui/src/table/Table.vue']), {
+    app: false, merchant: true, admin: true, api: false,
+  });
 });
 
 test('shared build inputs redeploy every service', () => {
@@ -37,6 +40,7 @@ test('shared build inputs redeploy every service', () => {
     'package.json',
     'common/src/index.ts',
     'deploy/nginx/templates/lingdian-https.conf.template',
+    'deploy/compose.yml',
   ]) {
     assert.deepEqual(detectDeploymentTargets([file]), {
       app: true,

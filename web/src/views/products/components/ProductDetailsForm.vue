@@ -12,7 +12,7 @@ import {
 } from '@/services/products'
 import { useCatalogLocale, catalogError, type CatalogKey } from '../catalog-management-locale'
 const props = defineProps<{ storeId: string; product?: ProductRecordContract; disabled?: boolean }>(),
-  emit = defineEmits<{ saved: [ProductRecordContract]; busy: [boolean]; dirty: [boolean]; cancel: []; submit: [] }>(),
+  emit = defineEmits<{ saved: [ProductRecordContract]; busy: [boolean]; dirty: [boolean]; submit: [] }>(),
   { t } = useCatalogLocale()
 const categoryInputId = useId()
 const name = ref(''),
@@ -264,18 +264,6 @@ defineExpose({ prepareUpdate, loading: loadingCurrentCategory })
     </fieldset>
     <p v-if="error" role="alert" class="text-sm text-destructive">{{ t(error) }}</p>
     <Button v-if="product" type="submit" class="hidden" :disabled="disabled || loadingCurrentCategory">{{ t('saveChanges') }}</Button>
-    <div v-if="!product" class="flex justify-end gap-2 border-t pt-4">
-      <Button type="button" variant="outline" :disabled="saving || disabled" @click="$emit('cancel')">
-        {{ t('cancel') }}
-      </Button>
-      <Button
-        type="submit"
-        class="justify-self-end"
-        :disabled="saving || disabled || loadingCurrentCategory"
-      >
-        {{ t(saving ? 'saving' : 'saveDraft') }}
-      </Button>
-    </div>
   </form>
 </template>
 <style scoped src="../catalog-management.css"></style>

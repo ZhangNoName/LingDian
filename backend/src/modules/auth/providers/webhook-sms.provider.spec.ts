@@ -21,6 +21,7 @@ test('webhook SMS provider authenticates the request and returns the gateway mes
     const result = await new WebhookSmsProvider().send({ phoneE164: '+8613800000000', code: '123456' });
     assert.deepEqual(result, { messageId: 'provider-message-1' });
     assert.equal(request?.input, 'https://sms.example.test/send');
+    assert.equal(request?.init?.redirect, 'error');
     assert.equal(new Headers(request?.init?.headers).get('Authorization'), 'Bearer secret-token');
     assert.deepEqual(JSON.parse(String(request?.init?.body)), { phoneE164: '+8613800000000', code: '123456' });
   } finally {

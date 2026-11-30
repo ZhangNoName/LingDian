@@ -45,7 +45,8 @@ test("delivery order request sends takeout type and the selected address id", as
     orderType: "takeout",
     addressId: "address-1",
     paymentChannel: "cash",
-    items: [{ sku_id: "sku-1", quantity: 1, selections: [] }],
+    expectedPayableCents: 1800,
+    items: [{ sku_id: "sku-1", quantity: 1, expectedUnitCents: 1800, selections: [] }],
   });
 });
 

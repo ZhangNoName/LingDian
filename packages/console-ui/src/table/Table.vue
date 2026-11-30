@@ -13,6 +13,7 @@ const props = defineProps<{
 <template>
   <div
     data-slot="table-container"
+    tabindex="0"
     :class="cn('relative min-w-0 max-w-full overflow-auto', framed ? 'w-auto rounded-table border bg-card' : 'w-full', props.containerClass)"
   >
     <table data-slot="table" :style="tableStyle" :class="cn('w-full caption-bottom text-sm', props.class)">

@@ -164,7 +164,7 @@ export function Integrations() {
     onSuccess: () => { void client.invalidateQueries({ queryKey: [api.key, path] }); },
   });
   if (!query.data) return <DataState pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
-  return <Page><Section title="外部集成">
+  return <Page>
     {query.data.map((item) => <Panel key={item.provider} style={[layout.pad, layout.compact]}>
       <Toggle label={item.display_name} value={item.enabled} disabled={!item.available || switcher.isPending}
         onChange={(enabled) => switcher.mutate({ item, enabled })} />
@@ -172,7 +172,7 @@ export function Integrations() {
     </Panel>)}
     {!query.data.length && <Empty title="当前没有外部集成" />}
     <ErrorLine message={switcher.error ? humanError(switcher.error) : undefined} />
-  </Section></Page>;
+  </Page>;
 }
 
 export function Holds() {

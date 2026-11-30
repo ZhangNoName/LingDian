@@ -73,7 +73,7 @@ it('refreshes access with the HTTP-only browser cookie', async () => {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Device-Id': expect.any(String) },
     credentials: 'include',
-    body: '{}',
+    body: JSON.stringify({ audience: 'merchant-api' }),
   })
 })
 

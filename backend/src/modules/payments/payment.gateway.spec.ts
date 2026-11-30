@@ -10,6 +10,7 @@ test('payment gateway signs recipient and amount on create', async () => {
   let capturedBody = '';
   let capturedHeaders: HeadersInit | undefined;
   const gateway = new SignedPaymentGateway(account, 'https://connector.example', secret, async (_url, init) => {
+    assert.equal(init?.redirect, 'error');
     capturedBody = String(init?.body);
     capturedHeaders = init?.headers;
     return new Response(JSON.stringify({
@@ -65,6 +66,7 @@ test('payment gateway closes an unknown provider attempt by stable payment numbe
     'https://connector.example',
     secret,
     async (url, init) => {
+      assert.equal(init?.redirect, 'error');
       requestedUrl = String(url);
       requestedBody = String(init?.body);
       requestedHeaders = init?.headers;

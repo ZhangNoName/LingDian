@@ -46,7 +46,7 @@
 <script setup lang="ts">
 import { navigateBackOrRedirect } from "@/services/auth-navigation";
 import { computed, reactive, ref } from "vue";
-import { onLoad } from "@dcloudio/uni-app";
+import { onLoad, onShow } from "@dcloudio/uni-app";
 import AppNavBar from "@/components/app/AppNavBar.vue";
 import AppActionButton from "@/components/app/AppActionButton.vue";
 import PriceText from "@/components/app/PriceText.vue";
@@ -55,7 +55,7 @@ import OptionGroup from "@/components/spec/OptionGroup.vue";
 import ProductHero from "@/components/spec/ProductHero.vue";
 import QuantityStepper from "@/components/app/QuantityStepper.vue";
 import SpecActionBar from "@/components/spec/SpecActionBar.vue";
-import { addCartItem } from "@/services/cart";
+import { addCartItem, cartLineId, removeOrderedItems } from "@/services/cart";
 import { getProductDetail } from "@/services/catalog";
 import {
   initializeProductSelections,
@@ -97,6 +97,8 @@ onLoad((query) => {
   serviceMode.value = parseServiceMode(query?.mode) ?? "takeaway";
   void loadProduct();
 });
+
+onShow(() => { addingToCart.value = false; });
 
 async function loadProduct() {
   loading.value = true;
@@ -154,11 +156,18 @@ function addToCart() {
 }
 
 function buyNow() {
-  if (!addingToCart.value && addToCart()) {
-    uni.navigateTo({
-      url: buildServiceModeUrl("/pages/checkout/checkout", serviceMode.value),
-    });
-  }
+  const product = productDetail.value;
+  if (addingToCart.value || !product || !addToCart()) return;
+  addingToCart.value = true;
+  const added = { id: cartLineId(product.id, product.skuId, selectedOptions.value), quantity: quantity.value };
+  uni.navigateTo({
+    url: buildServiceModeUrl("/pages/checkout/checkout", serviceMode.value),
+    fail: () => {
+      removeOrderedItems([added]);
+      addingToCart.value = false;
+      uni.showToast({ title: "无法打开结算页，请重试", icon: "none" });
+    },
+  });
 }
 
 function addOnly() {

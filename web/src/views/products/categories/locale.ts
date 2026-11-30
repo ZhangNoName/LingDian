@@ -36,7 +36,6 @@ const zh = {
   back: '返回分类列表',
   createHint: '新分类默认展示，排序值为 0；创建后可再调整。',
   saved: '分类已保存',
-  countHint: '商品数量来自本次查询，已发布数量不代表原料充足。',
   categoryNameExists: '当前门店已有同名分类（包括隐藏分类），请使用其他名称。',
   categoryStale: '分类已被其他操作修改。当前内容已保留，请返回列表刷新并核对后重试。',
   categoryUnavailable: '当前门店找不到该分类。',
@@ -87,7 +86,6 @@ const en: Record<Key, string> = {
   back: 'Back to categories',
   createHint: 'New categories are visible with an order value of 0. You can edit these after creating.',
   saved: 'Category saved',
-  countHint: 'Product counts are from this query. Published counts do not confirm material availability.',
   categoryNameExists:
     'A category with this name already exists in this store, including hidden categories. Choose another name.',
   categoryStale:

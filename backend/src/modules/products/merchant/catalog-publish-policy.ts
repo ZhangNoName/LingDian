@@ -30,12 +30,12 @@ export async function assertPublishable(tx: Prisma.TransactionClient, productId:
   for (const binding of [...product.selectionBindings, ...sku.selectionBindings]) {
     const group = binding.group,
       min = Math.max(group.minSelect, group.isRequired ? 1 : 0);
-    if (min > group.maxSelect || (group.selectionMode === 'SINGLE' && group.maxSelect > 1))
+    if (group.storeId !== storeId || min > group.maxSelect || (group.selectionMode === 'SINGLE' && group.maxSelect > 1))
       throw new BadRequestException('catalog.choicesUnavailable');
     const usable = group.options.filter(
       (option) =>
-        option.optionType === 'VALUE' ||
-        (option.referencedSku?.isActive &&
+        (option.optionType === 'VALUE' && (!option.referencedSkuId || option.referencedSku?.product.storeId === storeId)) ||
+        (option.optionType === 'VARIANT' && option.referencedSku?.isActive &&
           option.referencedSku.product.storeId === storeId &&
           (option.referencedSku.product.status === 'ACTIVE' || option.referencedSku.product.id === productId)),
     );

@@ -63,3 +63,16 @@ it('keeps the original store context when a rejected request retries after a sto
   expect(merchantStore.selectedId.value).toBe('b')
   merchantSession.clear()
 })
+
+it('does not replay a write after the merchant session changes during the request', async () => {
+  merchantSession.acceptLogin({ access_token: 'original', expires_in: 900, user: merchantUser })
+  const fetchMock = vi.fn().mockImplementationOnce(async () => {
+    merchantSession.acceptLogin({ access_token: 'replacement', expires_in: 900, user: { ...merchantUser, sessionId: 'replacement' } })
+    return new Response(null, { status: 401 })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+
+  await expect(authenticatedFetch('/api/merchant/products', { method: 'POST' })).resolves.toMatchObject({ status: 401 })
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  expect(merchantSession.getAccessToken()).toBe('replacement')
+})

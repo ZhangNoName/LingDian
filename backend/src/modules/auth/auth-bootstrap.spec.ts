@@ -86,6 +86,8 @@ test('default merchant initialization skips an occupied username and rejects non
     { NODE_ENV: 'production' },
     { DATABASE_MODE: 'external' },
     { DATABASE_URL: 'mysql://remote.example/lingdian_test' },
+    { DATABASE_URL: 'mysql://127.0.0.1:43306/lingdian_cf_preview' },
+    { DATABASE_URL: 'mysql://localhost:3306/lingdian_cf_preview' },
   ]) {
     await assert.rejects(() => seedLocalMerchant({ prisma: {}, env: { ...localEnvironment, ...overrides } }), /loopback database/);
   }

@@ -36,7 +36,13 @@ export const router = createRouter({
 
 router.beforeEach(async (to) => {
   if (to.meta.public) return true
-  if (await merchantSession.ensureAccessToken()) {
+  let authenticated: boolean
+  try {
+    authenticated = await merchantSession.ensureAccessToken()
+  } catch {
+    return { name: 'login', query: { redirect: to.fullPath, notice: 'session-unavailable' } }
+  }
+  if (authenticated) {
     if (merchantSession.getUser()?.mustChangePassword && to.name !== 'change-password') {
       return { name: 'change-password' }
     }

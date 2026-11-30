@@ -14,7 +14,7 @@
       <slot name="header-actions" />
     </div>
 
-    <nav class="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-3" :aria-label="english ? 'Store navigation' : '商家导航'">
+    <nav class="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-3 py-3" :aria-label="english ? 'Store navigation' : '商家导航'">
       <template v-for="item in navigationItems" :key="item.to">
         <WarehouseNavigation
           v-if="item.to === '/warehouse'"

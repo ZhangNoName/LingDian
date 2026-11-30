@@ -10,6 +10,10 @@ export function detectDeploymentTargets(files) {
     if (file.startsWith('uniapp/')) targets.app = true;
     if (file.startsWith('web/')) targets.merchant = true;
     if (file.startsWith('admin/')) targets.admin = true;
+    if (file.startsWith('packages/console-ui/')) {
+      targets.merchant = true;
+      targets.admin = true;
+    }
     if (file.startsWith('backend/') || file.startsWith('packages/db/')) targets.api = true;
     if (file === 'Dockerfile.frontend' || file.startsWith('deploy/frontend/')) {
       targets.app = true;
@@ -17,7 +21,7 @@ export function detectDeploymentTargets(files) {
       targets.admin = true;
     }
     if (file === 'Dockerfile.api') targets.api = true;
-    if (file.startsWith('deploy/nginx/')) return { ...ALL };
+    if (file.startsWith('deploy/nginx/') || file === 'deploy/compose.yml') return { ...ALL };
     if (file.startsWith('deploy/scripts/') || file.startsWith('.github/workflows/deploy')) return { ...ALL };
   }
 

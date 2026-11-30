@@ -39,6 +39,28 @@ render_alertmanager
   assert.equal(await readFile(join(directory, 'alertmanager-observability-token'), 'utf8'), token);
 });
 
+test('install checks the live Alertmanager reload result before reporting success', async () => {
+  const script = await read('deploy/observability/observability.sh');
+  const install = script.slice(script.indexOf('install_stack() {'), script.indexOf('case "${1:-install}"'));
+  const harness = `set -eu
+  for step in require_commands ensure_env_file configure_state_dir capacity_preflight prepare_generated_config ensure_network validate_configs wait_until_healthy; do
+    eval "$step() { :; }"
+  done
+  compose() {
+    case "$*" in
+      *"/-/reload") echo reload; return "$RELOAD_STATUS" ;;
+      *) return 0 ;;
+    esac
+  }
+  fail() { exit 1; }
+  print_access() { echo complete; }
+  ${install}
+  install_stack`;
+  const execute = (status) => promisify(execFile)('bash', ['-c', harness], { env: { ...process.env, RELOAD_STATUS: String(status) } });
+  assert.match((await execute(0)).stdout, /reload\ncomplete/);
+  await assert.rejects(execute(1), error => error.code === 1 && error.stdout.trim() === 'reload');
+});
+
 test('observability images are pinned and Docker access is isolated behind a read-only proxy', async () => {
   const compose = await read('deploy/observability/compose.yml');
   assert.match(compose, /x-service-defaults:[\s\S]*cap_drop:\s*\[ALL\]/);

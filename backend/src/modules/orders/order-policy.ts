@@ -109,7 +109,10 @@ export function amountToCents(value: Prisma.Decimal | number): number {
 }
 
 export function centsToAmount(value: number): number {
-  if (!Number.isSafeInteger(value)) throw new BadRequestException('Order amount is too large');
+  // Order, line and selection amounts are stored in DECIMAL(10,2).
+  if (!Number.isSafeInteger(value) || Math.abs(value) > 9_999_999_999) {
+    throw new BadRequestException('Order amount is too large');
+  }
   return value / 100;
 }
 

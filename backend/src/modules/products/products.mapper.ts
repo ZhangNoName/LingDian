@@ -13,7 +13,7 @@ type ProductRecord = {
   stock: number;
   isFeatured: boolean;
   categoryId: string;
-  category: { id: string; name: string } | null;
+  category: { id: string; name: string; storeId: string } | null;
   skus: Array<{
     id: string;
     productId: string;
@@ -158,8 +158,8 @@ export function mapProductRecord(product: ProductRecord): ProductRecordContract 
     is_featured: product.isFeatured,
     is_active: product.status === 'ACTIVE',
     status: product.status as ProductRecordContract['status'],
-    category: product.category?.name ?? '',
-    category_id: product.categoryId,
+    category: product.category?.storeId === product.storeId ? product.category.name : '',
+    category_id: product.category?.storeId === product.storeId ? product.categoryId : '',
     skus: product.skus.map((sku) => ({
       id: sku.id,
       product_id: sku.productId,

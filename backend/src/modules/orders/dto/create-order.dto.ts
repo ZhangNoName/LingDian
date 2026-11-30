@@ -72,7 +72,7 @@ export class OrderItemDto {
   @Max(99)
   quantity!: number;
 
-  @ApiPropertyOptional({ description: 'App checkout unit amount in cents, including selected options' })
+  @ApiPropertyOptional({ description: 'Customer checkout unit amount in cents, including selected options' })
   @IsOptional()
   @IsInt()
   @Min(0)
@@ -85,7 +85,7 @@ export class OrderItemDto {
   })
   @IsOptional()
   @IsString()
-  @MaxLength(500)
+  @MaxLength(191)
   remark?: string;
 
   @ApiPropertyOptional({
@@ -100,7 +100,7 @@ export class OrderItemDto {
 }
 
 export class CreateOrderDto {
-  @ApiPropertyOptional({ description: 'App checkout payable amount in cents shown to the customer' })
+  @ApiPropertyOptional({ description: 'Checkout payable amount in cents shown to the customer' })
   @IsOptional()
   @IsInt()
   @Min(0)
@@ -198,6 +198,6 @@ export class CreateOrderDto {
   })
   @IsOptional()
   @IsString()
-  @MaxLength(500)
+  @MaxLength(191)
   remark?: string;
 }

@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import DataActionButton from '@/components/DataActionButton.vue'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch, useId } from 'vue'
 import type { InventoryAlertRecord } from '@lingdian/contracts'
 import { Button } from '@lingdian/console-ui/button'
 import { Textarea } from '@lingdian/console-ui/textarea'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@lingdian/console-ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@lingdian/console-ui/dialog'
 import { useLocale } from '@/i18n/locale'
 import { acknowledgeInventoryAlert, getInventoryAlert } from '@/services/inventory'
 import { useLifecycleLocale } from '../lifecycle/locale'
 import { alertEn, alertZh, type AlertMessageKey } from '../alert-messages'
+const formId = useId()
 const props = defineProps<{ storeId: string; id: string }>(),
   emit = defineEmits<{
     close: []
@@ -124,89 +125,91 @@ onBeforeUnmount(() => {
 <template>
   <Dialog open @update:open="close"
     ><DialogContent
-      class="max-h-[90dvh] max-w-xl overflow-y-auto"
+      class="max-h-[90dvh] max-w-xl grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
       :close-label="t('close')"
       :close-disabled="saving"
       @escape-key-down="saving && $event.preventDefault()"
       @interact-outside="saving && $event.preventDefault()"
     >
-      <DialogHeader
+      <DialogHeader class="min-w-0 pe-10"
         ><DialogTitle>{{ row ? row.name + ' · ' : '' }}{{ t('title') }}</DialogTitle
         ><DialogDescription>{{ t('snapshot') }}</DialogDescription></DialogHeader
       >
-      <p v-if="loading" role="status" class="text-sm text-muted-foreground">{{ t('loading') }}</p>
-      <div v-else-if="failed" role="alert" class="grid justify-items-start gap-3 text-sm text-destructive">
-        <p>{{ t('detailFailure') }}</p>
-        <DataActionButton action="refresh" :label="t('readLatest')" @click="load(true)" />
-      </div>
-      <template v-else-if="row">
-        <p v-if="recorded" role="status" class="text-sm text-emerald-700">{{ t('saved') }}</p>
-        <p v-if="reloaded" role="status" class="text-sm text-muted-foreground">{{ t('readDone') }}</p>
-        <div class="flex flex-wrap items-center justify-between gap-2 border p-3 text-sm">
-          <span>{{ t(stateKey[row.status]) }} · {{ t(row.severity === 'OUT' ? 'out' : 'low') }}</span
-          ><span class="font-mono text-xs text-muted-foreground">{{ row.code }}</span>
+      <DialogBody>
+        <p v-if="loading" role="status" class="text-sm text-muted-foreground">{{ t('loading') }}</p>
+        <div v-else-if="failed" role="alert" class="grid justify-items-start gap-3 text-sm text-destructive">
+          <p>{{ t('detailFailure') }}</p>
+          <DataActionButton action="refresh" :label="t('readLatest')" @click="load(true)" />
         </div>
-        <dl class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-          <dt>{{ t('triggerBalance') }}</dt>
-          <dd>{{ number(row.availableAtTrigger) }} / {{ number(row.thresholdAtTrigger) }} {{ row.unit }}</dd>
-          <dt>{{ t('latestBalance') }}</dt>
-          <dd>{{ number(row.availableLatest) }} / {{ number(row.thresholdLatest) }} {{ row.unit }}</dd>
-          <dt>{{ t('detected') }}</dt>
-          <dd>{{ date(row.detectedAt) }}</dd>
-          <dt>{{ t('updated') }}</dt>
-          <dd>{{ date(row.updatedAt) }}</dd>
-          <template v-if="row.acknowledgedAt"
-            ><dt>{{ t('acknowledgedAt') }}</dt>
-            <dd>{{ date(row.acknowledgedAt) }}</dd>
-            <dt>{{ t('acknowledgedBy') }}</dt>
-            <dd>{{ row.acknowledgedBy }}</dd>
-            <dt>{{ t('lastNote') }}</dt>
-            <dd class="whitespace-pre-wrap">{{ row.note }}</dd></template
-          >
-          <template v-if="row.resolvedAt"
-            ><dt>{{ t('resolvedAt') }}</dt>
-            <dd>{{ date(row.resolvedAt) }}</dd>
-            <dt>{{ lt('resolution') }}</dt>
-            <dd>
-              {{ row.resolutionReason === 'ARCHIVED' ? lt('archivedResolution') : lt('recoveredResolution') }}
-            </dd></template
-          >
-        </dl>
-        <div class="flex flex-wrap justify-end gap-2">
-          <DataActionButton action="refresh" :label="t('readLatest')" :disabled="busy" @click="load(true)" /><Button variant="outline" :disabled="busy" @click="stock">{{ t('viewStock') }}</Button
-          ><Button v-if="row.status !== 'RESOLVED'" variant="outline" :disabled="busy" @click="replenish">{{
-            t('viewReplenishment')
-          }}</Button>
-        </div>
-        <form v-if="row.status === 'OPEN'" class="grid gap-3 border-t pt-4" @submit.prevent="acknowledge">
-          <label
-            >{{ t('note')
-            }}<Textarea
-              v-model="note"
-              required
-              maxlength="240"
-              rows="3"
-              :placeholder="t('noteHint')"
-              :disabled="busy"
-            />
-          </label>
-          <p class="text-xs leading-5 text-muted-foreground">{{ t('acknowledgeHint') }}</p>
-          <p v-if="formError" role="alert" class="text-sm text-destructive">{{ t(formError) }}</p>
+        <template v-else-if="row">
+          <p v-if="recorded" role="status" class="text-sm text-emerald-700">{{ t('saved') }}</p>
+          <p v-if="reloaded" role="status" class="text-sm text-muted-foreground">{{ t('readDone') }}</p>
+          <div class="flex flex-wrap items-center justify-between gap-2 border p-3 text-sm">
+            <span>{{ t(stateKey[row.status]) }} · {{ t(row.severity === 'OUT' ? 'out' : 'low') }}</span
+            ><span class="font-mono text-xs text-muted-foreground">{{ row.code }}</span>
+          </div>
+          <dl class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+            <dt>{{ t('triggerBalance') }}</dt>
+            <dd>{{ number(row.availableAtTrigger) }} / {{ number(row.thresholdAtTrigger) }} {{ row.unit }}</dd>
+            <dt>{{ t('latestBalance') }}</dt>
+            <dd>{{ number(row.availableLatest) }} / {{ number(row.thresholdLatest) }} {{ row.unit }}</dd>
+            <dt>{{ t('detected') }}</dt>
+            <dd>{{ date(row.detectedAt) }}</dd>
+            <dt>{{ t('updated') }}</dt>
+            <dd>{{ date(row.updatedAt) }}</dd>
+            <template v-if="row.acknowledgedAt"
+              ><dt>{{ t('acknowledgedAt') }}</dt>
+              <dd>{{ date(row.acknowledgedAt) }}</dd>
+              <dt>{{ t('acknowledgedBy') }}</dt>
+              <dd>{{ row.acknowledgedBy }}</dd>
+              <dt>{{ t('lastNote') }}</dt>
+              <dd class="whitespace-pre-wrap">{{ row.note }}</dd></template
+            >
+            <template v-if="row.resolvedAt"
+              ><dt>{{ t('resolvedAt') }}</dt>
+              <dd>{{ date(row.resolvedAt) }}</dd>
+              <dt>{{ lt('resolution') }}</dt>
+              <dd>
+                {{ row.resolutionReason === 'ARCHIVED' ? lt('archivedResolution') : lt('recoveredResolution') }}
+              </dd></template
+            >
+          </dl>
           <div class="flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="outline" :disabled="saving" @click="close">{{
-              t('cancel')
-            }}</Button
-            ><Button type="submit" :disabled="busy || stale || !note.trim()">{{
-              t(saving ? 'saving' : 'acknowledge')
+            <DataActionButton action="refresh" :label="t('readLatest')" :disabled="busy" @click="load(true)" /><Button variant="outline" :disabled="busy" @click="stock">{{ t('viewStock') }}</Button
+            ><Button v-if="row.status !== 'RESOLVED'" variant="outline" :disabled="busy" @click="replenish">{{
+              t('viewReplenishment')
             }}</Button>
           </div>
-        </form>
-        <div v-else-if="note" class="grid gap-2 border-t pt-4">
-          <label>{{ t('retained') }}<Textarea :model-value="note" readonly rows="3" /></label>
-          <p class="text-xs leading-5 text-muted-foreground">{{ t('retainedHint') }}</p>
-        </div>
-        <p class="text-xs leading-5 text-muted-foreground">{{ t('escalation') }}</p>
-      </template>
+          <form :id="formId" v-if="row.status === 'OPEN'" class="grid gap-3 border-t pt-4" @submit.prevent="acknowledge">
+            <label
+              >{{ t('note')
+              }}<Textarea
+                v-model="note"
+                required
+                maxlength="240"
+                rows="3"
+                :placeholder="t('noteHint')"
+                :disabled="busy"
+              />
+            </label>
+            <p class="text-xs leading-5 text-muted-foreground">{{ t('acknowledgeHint') }}</p>
+            <p v-if="formError" role="alert" class="text-sm text-destructive">{{ t(formError) }}</p>
+          </form>
+          <div v-else-if="note" class="grid gap-2 border-t pt-4">
+            <label>{{ t('retained') }}<Textarea :model-value="note" readonly rows="3" /></label>
+            <p class="text-xs leading-5 text-muted-foreground">{{ t('retainedHint') }}</p>
+          </div>
+          <p class="text-xs leading-5 text-muted-foreground">{{ t('escalation') }}</p>
+        </template>
+      </DialogBody>
+      <div v-if="!loading && !failed && row?.status === 'OPEN'" class="flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="outline" :disabled="saving" @click="close">{{
+          t('cancel')
+        }}</Button
+        ><Button :form="formId" type="submit" :disabled="busy || stale || !note.trim()">{{
+          t(saving ? 'saving' : 'acknowledge')
+        }}</Button>
+      </div>
       <Button
         v-if="failed || !row || row.status !== 'OPEN'"
         variant="outline"

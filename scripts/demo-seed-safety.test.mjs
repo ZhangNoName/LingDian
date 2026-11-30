@@ -1,10 +1,26 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import test from 'node:test';
 
 import {
   assertDemoSeedAllowed,
   clearPrimaryStoreDemoData,
 } from '../backend/scripts/demo-seed-safety.mjs';
+
+test('Prisma rejects a shared preview target from config or a CLI override before connecting', () => {
+  const dbPackage = new URL('../packages/db/', import.meta.url);
+  const prisma = createRequire(new URL('package.json', dbPackage)).resolve('prisma/build/index.js');
+  const preview = 'mysql://fixture@127.0.0.1:1/lingdian_cf_preview';
+  const disposable = 'mysql://fixture@127.0.0.1:1/test';
+  for (const [databaseUrl, extraArgs] of [[preview, []], [disposable, ['--url', preview]], [disposable, [`--url=${preview}`]]]) {
+    const result = spawnSync(process.execPath, [prisma, 'db', 'push', ...extraArgs], {
+      cwd: dbPackage, env: { ...process.env, DATABASE_URL: databaseUrl }, encoding: 'utf8',
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /db push is disabled for the shared preview database/);
+  }
+});
 
 test('demo seed requires an explicit safe environment and opt-in', () => {
   for (const nodeEnv of [undefined, '', 'prod', 'Production', 'production']) {
@@ -21,11 +37,18 @@ test('demo seed requires an explicit safe environment and opt-in', () => {
   assert.doesNotThrow(() => assertDemoSeedAllowed({
     NODE_ENV: 'development',
     ALLOW_DEMO_SEED: 'true',
+    DATABASE_URL: 'mysql://localhost/lingdian_test',
   }));
   assert.doesNotThrow(() => assertDemoSeedAllowed({
     NODE_ENV: 'test',
     ALLOW_DEMO_SEED: 'true',
+    DATABASE_URL: 'mysql://localhost/lingdian_test',
   }));
+  for (const url of ['mysql://localhost:43306/other', 'mysql://db/lingdian%5Fcf_preview']) {
+    assert.throws(() => assertDemoSeedAllowed({
+      NODE_ENV: 'development', ALLOW_DEMO_SEED: 'true', DATABASE_URL: url,
+    }), /shared preview/);
+  }
 });
 
 test('demo reset clears restricted payment rows first and scopes every delete to the primary store', async () => {

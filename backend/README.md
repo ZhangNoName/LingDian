@@ -4,17 +4,12 @@
 
 ## 本地开发
 
+API 使用现有 `backend/.env`，启动时核对或恢复到远程预览库 `lingdian_cf_preview` 的 SSH 转发。在仓库根目录启动服务后，通过 `/api/health/ready` 核对主门店状态。SSH 登录与端口排查见 [本地开发指南](../docs/06-development-guide.md#启动与验证)。
+
 ```bash
 corepack pnpm install
-cp backend/.env.example backend/.env
-# 编辑 DATABASE_URL、STORE_MODE=single 和 PRIMARY_STORE_ID
-corepack pnpm run db:push
-# 若没有既有门店，只能对可丢弃库显式运行：
-NODE_ENV=development ALLOW_DEMO_SEED=true corepack pnpm run db:seed:demo
 corepack pnpm run dev:api
 ```
-
-API 会在启动阶段校验主门店。必须先确认数据库存在 `PRIMARY_STORE_ID` 对应的门店行；不能先启动 API 再依赖读请求创建门店。
 
 默认启动后访问：
 
@@ -28,23 +23,7 @@ API 会在启动阶段校验主门店。必须先确认数据库存在 `PRIMARY_
 
 当前后端已经接入 `Prisma`，默认使用 `MySQL`。
 
-### 方式一：从你的 `local.yml` 生成本地 `.env`
-
-```bash
-cd backend
-corepack pnpm run db:sync-local-config -- --config "E:\\私人\\local.yml"
-```
-
-### 方式二：手动配置 `.env`
-
-```env
-DATABASE_MODE=local
-DATABASE_URL=mysql://username:password@host:3306/database
-STORE_MODE=single
-PRIMARY_STORE_ID=<existing-store-id>
-```
-
-`PRIMARY_STORE_ID` 必须引用数据库中已有门店。API 启动和 readiness 会精确校验该行；门店处于 `CLOSED` 或 `RESTING` 仍保持 ready，但不能下单。演示 seed 使用这个固定 ID，不会在读取菜单时创建门店；它会重置演示业务数据，只允许 `NODE_ENV=development` 或 `NODE_ENV=test` 的可丢弃库，并要求显式设置 `ALLOW_DEMO_SEED=true`。
+开发模式会校验 `DATABASE_URL` 与 `backend/.env` 一致，并检查连接选中的数据库。`PRIMARY_STORE_ID` 引用已有门店。门店处于 `CLOSED` 或 `RESTING` 仍保持 ready，但不能下单。
 
 MySQL 8.4 默认账号通常使用 `caching_sha2_password`。仅当数据库位于受信任的本机或 Docker 私有网络且没有 TLS 时，可在 URL 后增加
 `?allowPublicKeyRetrieval=true`；公网或跨主机数据库应配置 TLS，或向客户端提供固定的 RSA 公钥，不能依赖动态公钥获取。
@@ -53,9 +32,6 @@ MySQL 8.4 默认账号通常使用 `caching_sha2_password`。仅当数据库位�
 
 ```bash
 corepack pnpm run prisma:generate
-corepack pnpm run db:push
-corepack pnpm run db:migrate:deploy
-NODE_ENV=development ALLOW_DEMO_SEED=true corepack pnpm run db:seed:demo
 corepack pnpm run prisma:studio
 ```
 

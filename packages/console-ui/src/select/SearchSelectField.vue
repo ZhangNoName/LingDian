@@ -118,10 +118,11 @@ function focusInvalidInput(event: FocusEvent) {
           position="popper"
           align="start"
           :side-offset="4"
+          :collision-boundary="portalTo"
           data-slot="search-select-content"
           class="z-50 max-h-(--reka-combobox-content-available-height) w-[max(12rem,var(--reka-combobox-trigger-width))] max-w-(--reka-combobox-content-available-width) overflow-hidden rounded-select border bg-popover text-popover-foreground shadow-md"
         >
-          <ComboboxViewport class="max-h-60 min-h-0 overflow-y-auto p-1">
+          <ComboboxViewport class="max-h-[min(15rem,var(--reka-combobox-content-available-height))] min-h-0 overflow-y-auto overscroll-contain p-1">
             <ComboboxEmpty class="px-2 py-3 text-center text-sm text-muted-foreground">{{ english() ? 'No matching options' : '没有匹配选项' }}</ComboboxEmpty>
             <ComboboxItem
               v-for="option in options"

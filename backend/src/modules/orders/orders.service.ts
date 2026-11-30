@@ -42,7 +42,7 @@ const NOOP_INTEGRATION_OUTBOX = {
   kick: () => undefined,
 } as Pick<IntegrationOutboxService, 'enqueueOrderCreated' | 'kick'>;
 
-const appPriceChanged = () => new ConflictException({
+const checkoutPriceChanged = () => new ConflictException({
   message: '订单金额已更新，请核对后重新提交。',
   data: { reason: 'APP_CHECKOUT_PRICE_CHANGED' },
 });
@@ -137,13 +137,13 @@ export class OrdersService {
           product: {
             include: {
               selectionBindings: {
-                where: { isEnabled: true, group: { isActive: true } },
+                where: { isEnabled: true, group: { storeId, isActive: true } },
                 include: { group: true },
               },
             },
           },
           selectionBindings: {
-            where: { isEnabled: true, group: { isActive: true } },
+            where: { isEnabled: true, group: { storeId, isActive: true } },
             include: { group: true },
           },
         },
@@ -162,6 +162,8 @@ export class OrdersService {
               id: {
                 in: selectionOptionIds,
               },
+              group: { storeId, isActive: true },
+              OR: [{ referencedSkuId: null }, { referencedSku: { product: { storeId } } }],
               isActive: true,
             },
             include: {
@@ -231,7 +233,7 @@ export class OrdersService {
             optionType: option.optionType,
             referencedSkuId: option.referencedSkuId,
             referencedSkuName: option.referencedSku?.skuName ?? null,
-            priceDelta: Number(option.priceDelta) * quantity,
+            priceDelta: centsToAmount(amountToCents(option.priceDelta) * quantity),
             quantity,
           };
         });
@@ -249,8 +251,8 @@ export class OrdersService {
           (sum, selection) => sum + amountToCents(selection.priceDelta),
           0,
         );
-        if (orderSource === 'APP' && item.expectedUnitCents != null && item.expectedUnitCents !== unitPriceInCents + selectionPriceInCents) {
-          throw appPriceChanged();
+        if (directCustomerOrder && item.expectedUnitCents != null && item.expectedUnitCents !== unitPriceInCents + selectionPriceInCents) {
+          throw checkoutPriceChanged();
         }
         const subtotalInCents = (unitPriceInCents + selectionPriceInCents) * item.quantity;
         if (subtotalInCents < 0) throw new BadRequestException('Order item subtotal cannot be negative');
@@ -271,10 +273,11 @@ export class OrdersService {
         });
       }
 
+      const totalAmount = centsToAmount(totalAmountInCents);
       const paymentRequired = !directCustomerOrder || orderPaymentRequired();
       const payableCents = paymentRequired ? totalAmountInCents : 0;
-      if (orderSource === 'APP' && body.expectedPayableCents != null && body.expectedPayableCents !== payableCents) {
-        throw appPriceChanged();
+      if (directCustomerOrder && body.expectedPayableCents != null && body.expectedPayableCents !== payableCents) {
+        throw checkoutPriceChanged();
       }
       const initialStatus = paymentRequired ? 'PENDING_PAYMENT' : 'PREPARING';
       const pickup = await allocatePickupCode(tx, { storeId, orderSource });
@@ -296,8 +299,8 @@ export class OrdersService {
             ? PAYMENT_CHANNEL_BY_API_VALUE[body.paymentChannel]
             : 'CASH',
           status: initialStatus,
-          totalAmount: centsToAmount(totalAmountInCents),
-          payableAmount: centsToAmount(payableCents),
+          totalAmount,
+          payableAmount: paymentRequired ? totalAmount : 0,
           remark: body.remark,
           items: {
             create: orderItems,

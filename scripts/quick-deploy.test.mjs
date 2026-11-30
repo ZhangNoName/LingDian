@@ -253,6 +253,10 @@ test('first observability failure stops core and a successful retry reactivates 
   await writeFile(join(targetRelease, 'deploy', 'scripts', 'lib.sh'),
     await readFile(join(deploy, 'scripts', 'lib.sh'), 'utf8'));
   await writeFile(join(targetRelease, 'deploy', 'observability', '.env.example'), 'GRAFANA_PORT=3001\n');
+  const configured = (await readFile(fixture.envFile, 'utf8'))
+    .replace(/^OBSERVABILITY_ALERT_WEBHOOK_URL=.*$/m, 'OBSERVABILITY_ALERT_WEBHOOK_URL=https://monitor.example/v1/alertmanager')
+    .replace(/^OBSERVABILITY_ALERT_TOKEN=.*$/m, 'OBSERVABILITY_ALERT_TOKEN=fixture-alert');
+  await writeFile(fixture.envFile, configured);
   const targetObservability = join(targetRelease, 'deploy', 'observability', 'observability.sh');
   await writeExecutable(targetObservability, [
     '#!/bin/sh',
@@ -293,6 +297,9 @@ test('first observability failure stops core and a successful retry reactivates 
   const recovered = run('/bin/bash', [join(targetRelease, 'deploy', 'scripts', 'deploy-all.sh'),
     '--observability-only', '--expected-sha', targetSha, '--env', fixture.envFile], { env: commandEnv });
   assert.equal(recovered.status, 0, `${recovered.stdout}\n${recovered.stderr}`);
+  const deployedEnv = await readFile(join(fixture.fixture, 'observability', 'observability.env'), 'utf8');
+  assert.ok(deployedEnv.includes('OBSERVABILITY_ALERT_WEBHOOK_URL=https://monitor.example/v1/alertmanager\n'));
+  assert.ok(deployedEnv.includes('OBSERVABILITY_ALERT_TOKEN=fixture-alert\n'));
   assert.equal((await readFile(join(fixture.state, 'observability-current'), 'utf8')).trim(), targetSha);
   await assert.rejects(stat(join(fixture.state, 'observability-core-stopped')), { code: 'ENOENT' });
   await assert.rejects(stat(join(fixture.state, 'observability-pending')), { code: 'ENOENT' });
@@ -301,6 +308,21 @@ test('first observability failure stops core and a successful retry reactivates 
   await assert.rejects(stat(join(fixture.state, 'observability-env.rollback')), { code: 'ENOENT' });
   const dockerOperations = await readFile(dockerLog, 'utf8');
   assert.match(dockerOperations, /compose .* up -d api app merchant admin/);
+
+  // A later deploy of this exact release only changes the alert receiver.
+  const reconfigured = configured.replace('monitor.example', 'replacement.example');
+  await writeFile(fixture.envFile, reconfigured);
+  const repeat = () => run('/bin/bash', [join(targetRelease, 'deploy', 'scripts', 'deploy-all.sh'),
+    '--observability-only', '--expected-sha', targetSha, '--env', fixture.envFile], { env: commandEnv });
+  const reapplied = repeat();
+  assert.equal(reapplied.status, 0, reapplied.stderr);
+  assert.match(await readFile(join(fixture.fixture, 'observability', 'observability.env'), 'utf8'),
+    /https:\/\/replacement\.example\/v1\/alertmanager/);
+  await assert.rejects(stat(join(fixture.state, 'observability-intent')), { code: 'ENOENT' });
+
+  await writeFile(join(fixture.state, 'observability-pending'), targetSha);
+  assert.notEqual(repeat().status, 0, 'a fresh transaction cannot adopt an orphaned pending snapshot');
+  await assert.rejects(stat(join(fixture.state, 'observability-intent')), { code: 'ENOENT' });
 });
 
 function fakeTransactionalDockerScript() {
@@ -376,6 +398,8 @@ test('runtime env generation uses an API allowlist and one-time bootstrap file',
     .replace(/^RELEASES_DIR=.*$/m, `RELEASES_DIR=${releases}`)
     .replace(/^STATE_DIR=.*$/m, `STATE_DIR=${state}`)
     .replace(/^AUTH_JWT_ACCESS_SECRET=.*$/m, 'AUTH_JWT_ACCESS_SECRET=Exact$UNSET_tail!123456789');
+  env = env.replace(/^OBSERVABILITY_(SERVICE_URL|WRITE_TOKEN|READ_TOKEN|RELEASE)=$/gm,
+    (_, key) => `OBSERVABILITY_${key}=fixture-${key}`);
   const envFile = join(fixture, 'production.env');
   await writeFile(envFile, env, { mode: 0o600 });
   await chmod(envFile, 0o600);
@@ -394,6 +418,11 @@ test('runtime env generation uses an API allowlist and one-time bootstrap file',
 
   const apiRuntime = await readFile(join(state, 'api-runtime.env'), 'utf8');
   const bootstrapRuntime = await readFile(join(state, 'bootstrap-runtime.env'), 'utf8');
+  for (const key of ['SERVICE_URL', 'WRITE_TOKEN', 'READ_TOKEN', 'RELEASE']) {
+    assert.ok(apiRuntime.includes(`OBSERVABILITY_${key}=fixture-${key}\n`));
+  }
+  assert.doesNotMatch(apiRuntime, /^OBSERVABILITY_ALERT_/m);
+  assert.doesNotMatch(bootstrapRuntime, /^OBSERVABILITY_/m);
   assert.match(apiRuntime, /^DATABASE_MODE=local$/m);
   assert.match(apiRuntime, /^DATABASE_URL=/m);
   assert.match(apiRuntime, /^TRUST_PROXY_HOPS=1$/m);
@@ -1040,6 +1069,15 @@ test('backup metadata follows the deployed snapshot and restore is verify-first'
   assert.equal(verify.status, 0, `${verify.stdout}\n${verify.stderr}`);
   assert.match(verify.stdout, /Verification only; no production data was changed/);
 
+  const manifestPath = join(backupPath, 'SHA256SUMS');
+  const manifest = await readFile(manifestPath, 'utf8');
+  await writeFile(manifestPath, manifest.split('\n')[0] + '\n');
+  const incomplete = run('bash', [join(deploy, 'scripts', 'restore.sh'),
+    '--env', fixture.envFile, '--backup', backupPath], { env: commandEnv });
+  assert.notEqual(incomplete.status, 0);
+  assert.match(incomplete.stderr, /checksum verification failed/);
+  await writeFile(manifestPath, manifest);
+
   const missingConfirmation = run('bash', [join(deploy, 'scripts', 'restore.sh'),
     '--env', fixture.envFile, '--backup', backupPath, '--apply-local'], { env: commandEnv });
   assert.notEqual(missingConfirmation.status, 0);
@@ -1063,7 +1101,7 @@ test('backup metadata follows the deployed snapshot and restore is verify-first'
   const restoreScript = await readFile(join(deploy, 'scripts', 'restore.sh'), 'utf8');
   assert.match(backupScript, /--skip-retention/);
   assert.match(restoreScript, /--reason pre-restore \\\n\s+--skip-retention/);
-  assert.match(restoreScript, /flock -n 8[\s\S]*sha256sum -c SHA256SUMS[\s\S]*compose stop api/);
+  assert.match(restoreScript, /flock -n 8[\s\S]*verify_backup_payload[\s\S]*compose stop api/);
 
   const databaseDump = join(backupPath, 'database.sql.gz');
   await writeFile(databaseDump, Buffer.concat([await readFile(databaseDump), Buffer.from('tamper')]));

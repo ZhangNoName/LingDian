@@ -12,6 +12,7 @@ export type WorkspaceContext = {
   user: AuthenticatedUser | null;
   store?: Store;
   customerStoreId?: string;
+  routeTitle?: string;
   selectCustomerStore: (id?: string) => void;
   key: string;
   isCurrent: () => boolean;

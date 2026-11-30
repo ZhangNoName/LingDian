@@ -1,4 +1,5 @@
 import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
+import { targetsPreviewDatabase } from '@lingdian/db';
 
 const SCRYPT_OPTIONS = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 const MAX_TRANSACTION_ATTEMPTS = 3;
@@ -16,7 +17,8 @@ export async function bootstrapAccounts({ prisma, env }) {
 
 export function isLocalMerchantSeedAllowed(env) {
   if (!['development', 'test'].includes(env.NODE_ENV) || env.DATABASE_MODE === 'external') return false;
-  return LOOPBACK_HOSTS.has(URL.parse(env.DATABASE_URL ?? '')?.hostname);
+  const url = URL.parse(env.DATABASE_URL ?? '');
+  return url?.protocol === 'mysql:' && LOOPBACK_HOSTS.has(url.hostname) && !targetsPreviewDatabase(env.DATABASE_URL);
 }
 
 export async function seedLocalMerchant({ prisma, env }) {

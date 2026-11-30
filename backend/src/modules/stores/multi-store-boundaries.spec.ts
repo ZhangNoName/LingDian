@@ -102,16 +102,39 @@ test('non-default store payment retry verifies customer ownership before returni
   assert.deepEqual(where, { id: 'o', customerUserId: 'customer', isDeleted: false });
 });
 
-test('multi-store outbox polling processes a non-default store row', async () => {
-  let query: any;
+test('each outbox pass recovers expired claims and delivers enabled store/provider pairs under a lease', async () => {
+  const queries: any[] = [];
+  const updates: any[] = [];
   const delivered: unknown[] = [];
+  let claims = 0;
   const payload = { store_id: 'store-b', event_id: 'event-b' };
   const service = new IntegrationOutboxService({ integrationOutbox: {
-    findMany: async (input: any) => { query = input; return [{ id: 'row-b', storeId: 'store-b', provider: 'CASHIER', payload }]; },
-    updateMany: async () => ({ count: 1 }), update: async () => ({}),
-  } } as never, { adapter: () => ({ deliver: async (event: unknown) => { delivered.push(event); } }) } as never, resolver());
+    findMany: async (input: any) => {
+      queries.push(input);
+      return [{ id: 'row-b', storeId: 'store-b', provider: 'CASHIER', payload, attempts: 2 }];
+    },
+    updateMany: async (input: any) => {
+      updates.push(input);
+      if (input.data.status === 'PROCESSING') claims += 1;
+      return { count: input.data.status === 'PROCESSING' && claims === 2 ? 0 : 1 };
+    },
+  } } as never, {
+    enabledDeploymentProviders: () => ['CASHIER'],
+    adapter: () => ({ deliver: async (event: unknown) => { delivered.push(event); } }),
+  } as never, resolver());
   await service.flush();
-  assert.equal(query.where.storeId, undefined);
+  await service.flush();
+  const enabled = { provider: 'CASHIER', store: { integrations: { some: { provider: 'CASHIER', enabled: true } } } };
+  for (const query of queries) {
+    assert.equal(query.where.storeId, undefined);
+    assert.deepEqual(query.where.OR, [enabled]);
+  }
+  const [recover, claim, finish, recoverAgain] = updates;
+  assert.equal(recover.where.status, 'PROCESSING');
+  assert.equal(recoverAgain.where.status, 'PROCESSING');
+  assert.deepEqual(claim.where, { id: 'row-b', status: 'PENDING', attempts: 2, nextAttemptAt: { lte: claim.data.lockedAt }, ...enabled });
+  assert.deepEqual(finish.where, { id: 'row-b', status: 'PROCESSING', lockedAt: claim.data.lockedAt });
+  assert.equal(finish.data.status, 'DELIVERED');
   assert.deepEqual(delivered, [payload]);
 });
 

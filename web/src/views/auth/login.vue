@@ -17,15 +17,16 @@ const { t } = useAccountLocale(),
   password = ref(''),
   loggingIn = ref(false),
   error = ref<AccountKey>()
-const notice = computed<AccountKey | undefined>(() =>
-  route.query.notice === 'password-reset'
-    ? 'passwordReset'
-    : route.query.notice === 'password-changed'
-      ? 'passwordChanged'
-      : route.query.notice === 'logout-unconfirmed'
-        ? 'logoutFailed'
-        : undefined,
-)
+const notice = computed<AccountKey | undefined>(() => {
+  switch (route.query.notice) {
+    case 'password-reset': return 'passwordReset'
+    case 'password-changed': return 'passwordChanged'
+    case 'logout-unconfirmed': return 'logoutFailed'
+    case 'session-unavailable': return 'sessionUnavailable'
+    default: return undefined
+  }
+})
+const showError = computed(() => !!error.value || notice.value === 'logoutFailed' || notice.value === 'sessionUnavailable')
 async function login() {
   if (loggingIn.value) return
   loggingIn.value = true
@@ -71,8 +72,8 @@ async function login() {
       <p
         v-if="error || notice"
         class="account-status"
-        :class="error ? 'text-destructive' : 'text-emerald-700'"
-        :role="error ? 'alert' : 'status'"
+        :class="showError ? 'text-destructive' : 'text-emerald-700'"
+        :role="showError ? 'alert' : 'status'"
       >
         {{ t(error ?? notice!) }}
       </p>

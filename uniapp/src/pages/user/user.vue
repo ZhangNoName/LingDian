@@ -50,16 +50,15 @@
 
 <script setup lang="ts">
 import AppActionButton from "@/components/app/AppActionButton.vue";
-import type { AuthenticatedUser, CustomerProfile } from "@lingdian/contracts";
+import type { CustomerProfile } from "@lingdian/contracts";
 import { onShow } from "@dcloudio/uni-app";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import AppIcon from "@/components/app/AppIcon.vue";
 import AppNavBar from "@/components/app/AppNavBar.vue";
 import ManageGrid from "@/components/profile/ManageGrid.vue";
 import ProfileHeader from "@/components/profile/ProfileHeader.vue";
 import Layout from "@/layout/layout.vue";
 import { customerAuth } from "@/services/auth";
-import { clearCart } from "@/services/cart";
 import { requireCustomerAuth } from "@/services/auth-navigation";
 import { buildCustomerPresentation } from "@/services/customer-presentation";
 import { profile } from "@/services/profile";
@@ -71,7 +70,7 @@ const editing = ref(false);
 const saving = ref(false);
 const editError = ref("");
 const loggingOut = ref(false);
-const currentUser = ref<AuthenticatedUser | undefined>(customerAuth.getUser());
+const currentUser = computed(() => customerAuth.getUser());
 const customerProfile = ref<CustomerProfile>();
 const customerPresentation = computed(() => buildCustomerPresentation(currentUser.value, customerProfile.value));
 let profileLoad = 0;
@@ -80,14 +79,15 @@ const manageEntries: ManageEntry[] = [
   { key: "address", label: "地址管理", route: "/pages/address/address" },
 ];
 
+watch(() => currentUser.value?.userId, () => {
+  customerProfile.value = undefined;
+  editing.value = false;
+  nickname.value = "";
+  avatarPath.value = "";
+});
+
 onShow(async () => {
   if (!(await requireCustomerAuth())) return;
-  const user = customerAuth.getUser();
-  if (currentUser.value?.userId !== user?.userId) {
-    customerProfile.value = undefined;
-    editing.value = false;
-  }
-  currentUser.value = user;
   if (editing.value) return;
   const load = ++profileLoad;
   const session = customerAuth.getSessionVersion();
@@ -114,8 +114,8 @@ async function logout() {
   } catch {
     uni.showToast({ title: "已在本机退出，服务器状态待确认", icon: "none" });
   } finally {
-    clearCart();
-    uni.reLaunch({ url: "/pages/home/home" });
+    loggingOut.value = false;
+    if (!customerAuth.getUser()) uni.reLaunch({ url: "/pages/home/home" });
   }
 }
 

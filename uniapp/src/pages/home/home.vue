@@ -25,7 +25,6 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from "vue";
 import { onLoad, onShow } from "@dcloudio/uni-app";
-import type { AuthenticatedUser } from "@lingdian/contracts";
 import Layout from "@/layout/layout.vue";
 import AppActionButton from "@/components/app/AppActionButton.vue";
 import HomeHero from "@/components/home/HomeHero.vue";
@@ -44,9 +43,10 @@ import type { ServiceMode } from "@/types/store";
 
 const menu = shallowRef(peekMenu());
 const menuError = ref("");
-const currentUser = ref<AuthenticatedUser | undefined>(customerAuth.getUser());
+const currentUser = computed(() => customerAuth.getUser());
 const nickname = ref<string | null>(null);
 let profileRequest = 0;
+watch(() => currentUser.value?.userId, () => { nickname.value = null; });
 const brandMark = computed(() => customerLogo.value ?? customerStoreIcon.value);
 const brandImageFailed = ref(false);
 watch(brandMark, () => { brandImageFailed.value = false; });
@@ -88,8 +88,6 @@ async function loadMember() {
   if (!customerAuth.isSignedIn()) await customerAuth.refresh();
   if (call !== profileRequest) return;
   const user = customerAuth.getUser();
-  if (user?.userId !== currentUser.value?.userId) nickname.value = null;
-  currentUser.value = user;
   if (!user) return;
   const result = await profile.getNickname().catch(() => null);
   if (result && call === profileRequest && customerAuth.getUser()?.userId === user.userId) {

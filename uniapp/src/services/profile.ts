@@ -1,20 +1,11 @@
 import type { ApiEnvelope, CustomerProfile, UpdateNicknameRequest } from "@lingdian/contracts";
 import { buildApiUrl } from "@/config/api";
-import { usesBrowserCookieTransport } from "@/config/platform";
-import { customerAuth } from "./auth";
-import { request } from "./request";
+import { request, RequestError, withCustomerSession } from "./request";
 
-class AvatarUploadError extends Error {
-  constructor(message: string, readonly statusCode?: number) {
-    super(message);
-  }
-}
-
-function uploadAvatarOnce(filePath: string): Promise<CustomerProfile> {
+function uploadAvatarOnce(filePath: string, token?: string): Promise<CustomerProfile> {
   return new Promise((resolve, reject) => {
-    const token = customerAuth.getAccessToken();
     if (!token) {
-      reject(new AvatarUploadError("登录状态已失效，请重新登录。", 401));
+      reject(new RequestError("登录状态已失效，请重新登录。", 401));
       return;
     }
     uni.uploadFile({
@@ -27,7 +18,7 @@ function uploadAvatarOnce(filePath: string): Promise<CustomerProfile> {
         try {
           envelope = JSON.parse(response.data) as ApiEnvelope<CustomerProfile>;
         } catch {
-          reject(new AvatarUploadError("头像上传失败，请稍后重试。", response.statusCode));
+          reject(new RequestError("头像上传失败，请稍后重试。", response.statusCode));
           return;
         }
         if (
@@ -41,13 +32,13 @@ function uploadAvatarOnce(filePath: string): Promise<CustomerProfile> {
           resolve(envelope.data);
           return;
         }
-        reject(new AvatarUploadError(
+        reject(new RequestError(
           response.statusCode === 401 ? "登录状态已失效，请重新登录。" : "头像上传失败，请稍后重试。",
           response.statusCode,
         ));
       },
       fail(error) {
-        reject(new AvatarUploadError(error.errMsg || "头像上传失败，请稍后重试。"));
+        reject(new RequestError(error.errMsg || "头像上传失败，请稍后重试。"));
       },
     });
   });
@@ -67,19 +58,7 @@ export const profile = {
     return request("/auth/profile/nickname", { method: "PATCH", data });
   },
 
-  async uploadAvatar(filePath: string): Promise<CustomerProfile> {
-    const sentAccessToken = customerAuth.getAccessToken();
-    try {
-      return await uploadAvatarOnce(filePath);
-    } catch (error) {
-      if (!(error instanceof AvatarUploadError) || error.statusCode !== 401) {
-        throw error;
-      }
-      if (sentAccessToken && !usesBrowserCookieTransport()) {
-        customerAuth.blockAutomaticRecovery();
-      }
-      if (!(await customerAuth.refresh())) throw error;
-      return uploadAvatarOnce(filePath);
-    }
+  uploadAvatar(filePath: string): Promise<CustomerProfile> {
+    return withCustomerSession((token) => uploadAvatarOnce(filePath, token));
   },
 };

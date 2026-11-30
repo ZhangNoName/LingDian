@@ -133,7 +133,7 @@ test('mini-program session recovery exchanges a fresh code for a linked customer
     provider: 'wechat', code: 'fresh-uni-login-code', audience: 'user-api',
     ip: '127.0.0.1', device: 'mini-device',
   }]);
-  assert.equal(cookieCalls[0]?.[0], 'refresh_token');
+  assert.equal(cookieCalls[0]?.[0], 'refresh_token_user-api');
   assert.deepEqual(result, {
     access_token: 'access-token', expires_in: 900,
     user: { userId: 'customer-1', sessionId: 'session-1', audience: 'user-api', roles: ['USER'] },
@@ -217,7 +217,7 @@ test('WeChat mini-program phone login issues a session and refresh cookie', asyn
     legalConsent: currentConsent,
     ip: '127.0.0.1', device: 'mini-device',
   }]);
-  assert.equal(cookieCalls[0]?.[0], 'refresh_token');
+  assert.equal(cookieCalls[0]?.[0], 'refresh_token_user-api');
   assert.deepEqual(result, {
     access_token: 'access-token',
     expires_in: 900,
@@ -257,7 +257,7 @@ test('OAuth phone-link completion forwards legal consent with request context', 
     pendingOauthId: 'pending-1', phone: '13800000000', code: '123456', legalConsent: currentConsent,
     ip: '127.0.0.1', device: 'miniapp',
   }]);
-  assert.equal(cookieCalls[0]?.[0], 'refresh_token');
+  assert.equal(cookieCalls[0]?.[0], 'refresh_token_user-api');
   assert.deepEqual(result, {
     access_token: 'access-token',
     expires_in: 900,
@@ -293,7 +293,7 @@ test('does not return a raw refresh credential when an HTTPS request spoofs the 
     user: { userId: 'user-1', sessionId: 'session-1', audience: 'user-api', roles: ['USER'] },
   });
   assert.equal(cookieCalls.length, 1);
-  assert.equal(cookieCalls[0][0], 'refresh_token');
+  assert.equal(cookieCalls[0][0], 'refresh_token_user-api');
   assert.equal(cookieCalls[0][1], 'http-only-cookie-token-successor');
   assert.equal((cookieCalls[0][2] as { httpOnly: boolean }).httpOnly, true);
 });

@@ -44,8 +44,10 @@ export class SignedConnectorAdapter implements IntegrationAdapter {
         'X-LingDian-Signature': `sha256=${signature}`,
       },
       body,
+      redirect: 'error',
       signal: AbortSignal.timeout(10_000),
     });
+    await response.body?.cancel();
     if (!response.ok) {
       // Never persist a third-party response body: it can contain credentials or PII.
       throw new Error(`Connector returned HTTP ${response.status}`);

@@ -34,13 +34,13 @@ export class QqOAuthProvider implements OAuthProvider {
     tokenUrl.search = new URLSearchParams({
       grant_type: 'authorization_code', client_id: this.appId, client_secret: this.appKey, code, redirect_uri: redirectUri,
     }).toString();
-    const tokenResponse = await fetch(tokenUrl);
+    const tokenResponse = await fetch(tokenUrl, { redirect: 'error', signal: AbortSignal.timeout(5_000) });
     const token = new URLSearchParams(await tokenResponse.text()).get('access_token');
     if (!tokenResponse.ok || !token) throw new Error('QQ OAuth token exchange failed.');
 
     const meUrl = new URL('https://graph.qq.com/oauth2.0/me');
     meUrl.searchParams.set('access_token', token);
-    const meResponse = await fetch(meUrl);
+    const meResponse = await fetch(meUrl, { redirect: 'error', signal: AbortSignal.timeout(5_000) });
     const text = await meResponse.text();
     const match = text.match(/\{[\s\S]*\}/);
     const payload = match ? JSON.parse(match[0]) as { openid?: string } : {};
@@ -56,7 +56,7 @@ export class QqOAuthProvider implements OAuthProvider {
       js_code: code,
       grant_type: 'authorization_code',
     }).toString();
-    const response = await fetch(url);
+    const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(5_000) });
     const payload = await response.json() as { openid?: string; unionid?: string; errcode?: number; errmsg?: string };
     if (!response.ok || !payload.openid) throw new Error(payload.errmsg ?? 'QQ mini-program code exchange failed.');
     return { openId: payload.openid, unionId: payload.unionid };

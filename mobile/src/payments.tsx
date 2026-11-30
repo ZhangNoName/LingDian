@@ -20,13 +20,12 @@ export function PaymentAccounts() {
   if (!query.data) return <DataState pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
   return <>
     <Page>
-      <Section title="收款账户" accessory={write && <Button label="新增" icon="add" onPress={() => go({ type: 'form', name: 'payments', action: 'create' })} />}>
-        {query.data.map((item) => <Panel key={item.id}><ListRow title={mapped[item.provider]?.name ?? item.provider}
-          detail={stores.data?.find((store) => store.id === item.storeId)?.name || item.externalAccountId}
-          trailing={<Badge label={item.status === 'ACTIVE' ? '启用' : '停用'} tone={item.status === 'ACTIVE' ? 'green' : 'amber'} />}
-          onPress={() => setSelected(item)} /></Panel>)}
-        {!query.data.length && <Empty title="暂无收款账户" icon="wallet-outline" />}
-      </Section>
+      {write && <Button label="新增收款账户" icon="add" onPress={() => go({ type: 'form', name: 'payments', action: 'create' })} />}
+      {query.data.map((item) => <Panel key={item.id}><ListRow title={mapped[item.provider]?.name ?? item.provider}
+        detail={stores.data?.find((store) => store.id === item.storeId)?.name || item.externalAccountId}
+        trailing={<Badge label={item.status === 'ACTIVE' ? '启用' : '停用'} tone={item.status === 'ACTIVE' ? 'green' : 'amber'} />}
+        onPress={() => setSelected(item)} /></Panel>)}
+      {!query.data.length && <Empty title="暂无收款账户" icon="wallet-outline" />}
     </Page>
     <Sheet visible={!!selected} title="收款账户详情" onClose={() => setSelected(undefined)}>
       {selected && <>

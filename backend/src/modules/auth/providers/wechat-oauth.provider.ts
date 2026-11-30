@@ -46,7 +46,7 @@ export class WechatOAuthProvider implements OAuthProvider {
       code,
       grant_type: 'authorization_code',
     }).toString();
-    const response = await fetch(url);
+    const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(5_000) });
     const payload = await response.json() as { openid?: string; unionid?: string; nickname?: string; errcode?: number; errmsg?: string };
     if (!response.ok || !payload.openid) throw new Error(payload.errmsg ?? 'WeChat OAuth exchange failed.');
     return { openId: payload.openid, unionId: payload.unionid, displayName: payload.nickname };
@@ -60,7 +60,7 @@ export class WechatOAuthProvider implements OAuthProvider {
       js_code: code,
       grant_type: 'authorization_code',
     }).toString();
-    const response = await fetch(url, { signal: AbortSignal.timeout(5_000) });
+    const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(5_000) });
     const payload = await response.json() as { openid?: string; unionid?: string; errcode?: number; errmsg?: string };
     if (!response.ok || !payload.openid) throw new Error(payload.errmsg ?? 'WeChat mini-program code exchange failed.');
     return { openId: payload.openid, unionId: payload.unionid };
@@ -88,6 +88,7 @@ export class WechatOAuthProvider implements OAuthProvider {
 
     const response = await fetch('https://api.weixin.qq.com/cgi-bin/stable_token', {
       method: 'POST',
+      redirect: 'error',
       signal: AbortSignal.timeout(5_000),
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -120,6 +121,8 @@ export class WechatOAuthProvider implements OAuthProvider {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(5_000),
     });
     const payload = await response.json() as {
       phone_info?: { phoneNumber?: string; purePhoneNumber?: string };

@@ -253,20 +253,23 @@ export class AuthManager {
   }
 
   async authenticated<T>(mode: Workspace, sessionId: string, storeId: string | undefined, path: string, options?: RequestOptions) {
-    if (this.state.loggingOut || this.state.workspace !== mode || this.state.user?.sessionId !== sessionId) throw new ApiError(401, '会话已切换。');
-    const send = (session: Session) => {
-      if (this.state.loggingOut || this.state.workspace !== mode || this.state.user?.sessionId !== sessionId) throw new ApiError(401, '会话已切换。');
+    const isCurrent = () => !this.state.loggingOut && this.state.workspace === mode && this.state.user?.sessionId === sessionId;
+    if (!isCurrent()) throw new ApiError(401, '会话已切换。');
+    const send = async (session: Session) => {
+      if (!isCurrent()) throw new ApiError(401, '会话已切换。');
       if (mode === 'merchant' && storeId !== undefined && !session.user.merchantStoreIds?.includes(storeId)) {
         throw new ApiError(403, '当前账号已无法访问该门店。');
       }
-      return this.dependencies.request<T>(path, options, { token: session.access, store: storeId });
+      const result = await this.dependencies.request<T>(path, options, { token: session.access, store: storeId });
+      if (!isCurrent()) throw new ApiError(401, '会话已切换。');
+      return result;
     };
     const used = await this.getSession(mode);
     try {
       return await send(used);
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 401 || options?.signal?.aborted) throw error;
-      if (this.state.loggingOut || this.state.workspace !== mode || this.state.user?.sessionId !== sessionId) throw error;
+      if (!isCurrent()) throw error;
       const latest = this.sessions.get(mode);
       return send(latest && latest.access !== used.access ? latest : await this.refresh(mode));
     }

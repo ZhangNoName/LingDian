@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import DataActionButton from '@/components/DataActionButton.vue'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch, useId } from 'vue'
 import type { InventoryItemContract, InventoryRecipeRecord } from '@lingdian/contracts'
 import { Button } from '@lingdian/console-ui/button'
 import { Input } from '@lingdian/console-ui/input'
 import { SearchSelectField } from '@lingdian/console-ui/select'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@lingdian/console-ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@lingdian/console-ui/dialog'
 import { useLocale } from '@/i18n/locale'
 import { getInventoryRecipe, listInventory, saveInventoryRecipe } from '@/services/inventory'
 import { en, zh, type MessageKey } from './messages'
+const formId = useId()
 const props = defineProps<{ storeId: string; skuId: string; record?: InventoryRecipeRecord }>(),
   emit = defineEmits<{ close: []; saved: [] }>()
 const { locale } = useLocale(),
@@ -111,89 +112,92 @@ onBeforeUnmount(() => {
 <template>
   <Dialog open @update:open="close"
     ><DialogContent
-      class="max-h-[90dvh] max-w-2xl overflow-y-auto"
+      class="max-h-[90dvh] max-w-2xl grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
       :close-label="t('cancel')"
       :close-disabled="saving"
       @interact-outside="saving && $event.preventDefault()"
       @escape-key-down="saving && $event.preventDefault()"
-      ><DialogHeader
+      ><DialogHeader class="min-w-0 pe-10"
         ><DialogTitle>{{ t('recipes') }} · {{ record?.productName }} · {{ record?.skuName }}</DialogTitle
         ><DialogDescription>{{ t('recipeHint') }}</DialogDescription></DialogHeader
       >
-      <p v-if="loading" role="status" class="text-sm text-muted-foreground">{{ t('loading') }}</p>
-      <div v-else-if="!record" role="alert" class="grid justify-items-start gap-3 text-sm text-destructive">
-        <p>{{ t(error || 'loadFailed') }}</p>
-        <DataActionButton action="refresh" :label="t('refresh')" @click="load" />
-      </div>
-      <template v-else
-        ><div class="flex flex-wrap items-end gap-2">
-          <label class="grow"
-            >{{ t('materialSearch')
-            }}<Input
-              v-model="keyword"
-              type="search"
-              maxlength="120"
-              :disabled="saving"
-              @keydown.enter.prevent="lookup" /></label
-          ><Button variant="outline" :disabled="finding || saving" @click="lookup">{{ t('searchButton') }}</Button>
+      <DialogBody>
+        <p v-if="loading" role="status" class="text-sm text-muted-foreground">{{ t('loading') }}</p>
+        <div v-else-if="!record" role="alert" class="grid justify-items-start gap-3 text-sm text-destructive">
+          <p>{{ t(error || 'loadFailed') }}</p>
+          <DataActionButton action="refresh" :label="t('refresh')" @click="load" />
         </div>
-        <p v-if="total > 100" class="text-xs text-muted-foreground">{{ t('materialLimit') }}</p>
-        <form class="grid gap-4" @submit.prevent="save">
-          <fieldset :disabled="saving || closePending" class="grid min-w-0 gap-3">
-            <div
-              v-for="(entry, index) in entries"
-              :key="index"
-              class="grid gap-2 border p-3 sm:grid-cols-[1fr_9rem_auto] sm:items-end"
-            >
-              <label
-                >{{ t('ingredient')
-                }}<SearchSelectField
-                  v-model="entry.itemId"
-                  required
-                  :aria-label="`${t('ingredient')} ${index + 1}`"
-                  :options="[
-                    { value: '', label: '—', disabled: true },
-                    ...options.map((item) => ({ value: item.id, label: `${item.name} · ${item.code} (${item.unit})` })),
-                  ]"
-                /></label
-              ><label
-                >{{ t('perUnit')
-                }}<Input
-                  v-model.number="entry.quantity"
-                  type="number"
-                  min="0.001"
-                  max="999999"
-                  step="0.001"
-                  required /></label
-              ><Button type="button" variant="ghost" @click="entries.splice(index, 1)">{{ t('remove') }}</Button>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              :disabled="entries.length >= 20 || finding"
-              @click="entries.push({ itemId: '', quantity: 1 })"
-              >{{ t('addIngredient') }}</Button
-            >
-          </fieldset>
-          <p class="text-xs leading-5 text-muted-foreground">{{ t('recipeClearHint') }}</p>
-          <p v-if="error" role="alert" class="text-sm text-destructive">{{ t(error) }}</p>
-          <div v-if="closePending" role="alert" class="grid gap-3 border p-3 text-sm">
-            <p>{{ t('recipeDiscard') }}</p>
-            <div class="flex flex-wrap justify-end gap-2">
-              <Button type="button" variant="outline" :disabled="saving" @click="closePending = false">{{
-                t('recipeContinue')
-              }}</Button
-              ><Button type="button" variant="ghost" :disabled="saving" @click="$emit('close')">{{
-                t('recipeDiscardConfirm')
-              }}</Button>
-            </div>
+        <template v-else
+          ><div class="flex flex-wrap items-end gap-2">
+            <label class="grow"
+              >{{ t('materialSearch')
+              }}<Input
+                v-model="keyword"
+                type="search"
+                maxlength="120"
+                :disabled="saving"
+                @keydown.enter.prevent="lookup" /></label
+            ><Button variant="outline" :disabled="finding || saving" @click="lookup">{{ t('searchButton') }}</Button>
           </div>
-          <div v-else class="flex justify-end gap-2 border-t pt-4">
-            <Button type="button" variant="outline" :disabled="saving" @click="close">{{ t('cancel') }}</Button
-            ><Button type="submit" :disabled="saving || finding">{{ t(saving ? 'saving' : 'save') }}</Button>
-          </div>
-        </form></template
-      >
+          <p v-if="total > 100" class="text-xs text-muted-foreground">{{ t('materialLimit') }}</p>
+          <form :id="formId" class="grid gap-4" @submit.prevent="save">
+            <fieldset :disabled="saving || closePending" class="grid min-w-0 gap-3">
+              <div
+                v-for="(entry, index) in entries"
+                :key="index"
+                class="grid gap-2 border p-3 sm:grid-cols-[1fr_9rem_auto] sm:items-end"
+              >
+                <label
+                  >{{ t('ingredient')
+                  }}<SearchSelectField
+                    v-model="entry.itemId"
+                    required
+                    :aria-label="`${t('ingredient')} ${index + 1}`"
+                    :options="[
+                      { value: '', label: '—', disabled: true },
+                      ...options.map((item) => ({ value: item.id, label: `${item.name} · ${item.code} (${item.unit})` })),
+                    ]"
+                  /></label
+                ><label
+                  >{{ t('perUnit')
+                  }}<Input
+                    v-model.number="entry.quantity"
+                    type="number"
+                    min="0.001"
+                    max="999999"
+                    step="0.001"
+                    required /></label
+                ><Button type="button" variant="ghost" @click="entries.splice(index, 1)">{{ t('remove') }}</Button>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                :disabled="entries.length >= 20 || finding"
+                @click="entries.push({ itemId: '', quantity: 1 })"
+                >{{ t('addIngredient') }}</Button
+              >
+            </fieldset>
+            <p class="text-xs leading-5 text-muted-foreground">{{ t('recipeClearHint') }}</p>
+            <p v-if="error" role="alert" class="text-sm text-destructive">{{ t(error) }}</p>
+
+          </form></template
+        >
+      </DialogBody>
+      <div v-if="!loading && record && closePending" role="alert" class="grid gap-3 border p-3 text-sm">
+        <p>{{ t('recipeDiscard') }}</p>
+        <div class="flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="outline" :disabled="saving" @click="closePending = false">{{
+            t('recipeContinue')
+          }}</Button
+          ><Button type="button" variant="ghost" :disabled="saving" @click="$emit('close')">{{
+            t('recipeDiscardConfirm')
+          }}</Button>
+        </div>
+      </div>
+      <div v-else-if="!loading && record" class="flex justify-end gap-2 border-t pt-4">
+        <Button type="button" variant="outline" :disabled="saving" @click="close">{{ t('cancel') }}</Button
+        ><Button :form="formId" type="submit" :disabled="saving || finding">{{ t(saving ? 'saving' : 'save') }}</Button>
+      </div>
     </DialogContent></Dialog
   >
 </template>

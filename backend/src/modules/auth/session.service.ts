@@ -98,7 +98,18 @@ export class SessionService {
     return tokens;
   }
 
-  async refresh(rawToken: string, context: SessionAuditContext = {}, mobileDevice?: string): Promise<SessionTokens> {
+  async matchesBrowserCookie(rawToken: string, audience: AuthAudience, sessionId?: string) {
+    const session = await this.prisma.authSession.findUnique({
+      where: { refreshTokenHash: this.hash(rawToken) },
+      select: { id: true, audience: true },
+    });
+    return session?.audience === toDbAudience(audience) && (!sessionId || session.id === sessionId);
+  }
+
+  async refresh(
+    rawToken: string, context: SessionAuditContext = {}, mobileDevice?: string,
+    expected: { audience?: AuthAudience; sessionId?: string } = {},
+  ): Promise<SessionTokens> {
     const rawTokenHash = this.hash(rawToken);
     const currentSession = await this.prisma.authSession.findUnique({
       where: { refreshTokenHash: rawTokenHash },
@@ -117,6 +128,10 @@ export class SessionService {
     if (!session || session.status !== 'ACTIVE' || session.expiresAt <= new Date()) {
       await this.audit?.record({ event: 'SESSION_REFRESH_REJECTED', ip: context.ip, device: context.device, metadata: { reason: 'inactive-or-expired' } });
       throw new UnauthorizedException('Session is inactive or expired.');
+    }
+    if ((expected.audience && session.audience !== toDbAudience(expected.audience)) ||
+        (expected.sessionId && session.id !== expected.sessionId)) {
+      throw new UnauthorizedException('Browser session has changed.');
     }
     if (mobileDevice !== undefined
       ? session.device !== mobileDevice || !isMobileSessionDevice(session.device)

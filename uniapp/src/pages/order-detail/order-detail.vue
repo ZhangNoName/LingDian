@@ -48,7 +48,7 @@
 
 <script setup lang="ts">
 import AppActionButton from "@/components/app/AppActionButton.vue";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { onLoad, onShow, onHide } from "@dcloudio/uni-app";
 import AppNavBar from "@/components/app/AppNavBar.vue";
 import Layout from "@/layout/layout.vue";
@@ -100,6 +100,11 @@ const canReorder = computed(() => !loadError.value && detail.value?.status === "
 const loading = ref(false);
 let sequence = 0;
 let detailSession: number | undefined;
+
+watch(() => customerAuth.getUser()?.userId, () => {
+  detail.value = null;
+  pickupSubscription.value = null;
+});
 
 onLoad((query) => {
   orderId.value = typeof query?.id === "string" ? query.id : "";

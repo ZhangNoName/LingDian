@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "vitest";
 import type { ProductDetail, SelectedOption } from "@/types/menu";
-import { addCartItem, clearCart, getCartSummary, setCartQuantity } from "./cart";
+import { addCartItem, clearCart, getCartSummary, refreshCartFromMenu, setCartQuantity } from "./cart";
 
 const product: ProductDetail = {
   id: "product-1",
@@ -53,4 +53,33 @@ test("a merged line respects the order limit and can be reduced or removed after
   expect(getCartSummary().itemCount).toBe(99);
   expect(setCartQuantity(line.id, 2).totalAmount).toBe(36.8);
   expect(setCartQuantity(line.id, 0).items).toEqual([]);
+});
+
+test("reprices the exact selected SKU and options before checkout", () => {
+  const [selected] = options;
+  addCartItem(product, 2, [selected]);
+  const group = {
+    id: selected.groupId, name: "饮品", required: true, selectionMode: "SINGLE" as const, min: 1, max: 1,
+    options: [{ id: selected.optionId, name: selected.name, priceDelta: 0.3, isDefault: false }],
+  };
+  const refreshed = { ...product, skuId: "new-default", price: 99, variants: [
+    { id: product.skuId, name: "原规格", price: 20.05, optionGroups: [group] },
+  ] };
+  const { cart, issues } = refreshCartFromMenu({ [product.id]: refreshed });
+  expect(issues).toMatchObject([{ unavailable: false, message: "单价由 ¥18.20 更新为 ¥20.35。" }]);
+  expect(cart.items[0]).toMatchObject({ skuId: product.skuId, unitPrice: 20.35, skuName: "原规格" });
+  expect(cart.totalAmount).toBe(40.7);
+  expect(setCartQuantity(cart.items[0].id, 3).totalAmount).toBe(61.05);
+});
+
+test("keeps discontinued selections visible for removal and never substitutes a default option", () => {
+  const [selected] = options;
+  const item = addCartItem(product, 1, [selected]).items[0];
+  const { issues, cart } = refreshCartFromMenu({ [product.id]: { ...product, optionGroups: [{
+    id: selected.groupId, name: "饮品", min: 1, max: 1, required: true, selectionMode: "SINGLE",
+    options: [{ id: "new-default", name: "果汁", priceDelta: 1, isDefault: true }],
+  }] } });
+  expect(issues).toMatchObject([{ id: item.id, unavailable: true }]);
+  expect(cart.items).toEqual([item]);
+  expect(setCartQuantity(item.id, 0).itemCount).toBe(0);
 });

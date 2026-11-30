@@ -9,7 +9,7 @@ import type {
   InventoryMaterialChangeKind,
 } from '@lingdian/contracts'
 import { Button } from '@lingdian/console-ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@lingdian/console-ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@lingdian/console-ui/dialog'
 import { useLocale } from '@/i18n/locale'
 import { inventoryItemDetail } from '@/services/inventory'
 import InventoryEditor from '../InventoryEditor.vue'
@@ -132,117 +132,101 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <Dialog :open="mode === 'DETAIL'" @update:open="!$event && close()"
-    ><DialogContent class="max-h-[90dvh] max-w-2xl overflow-y-auto" :close-label="mt('close')"
-      ><DialogHeader
+    ><DialogContent class="max-h-[90dvh] max-w-2xl grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden" :close-label="mt('close')"
+      ><DialogHeader class="min-w-0 pe-10"
         ><DialogTitle>{{ row?.name ?? mt('detail') }}</DialogTitle
         ><DialogDescription
           >{{ storeName
           }}<template v-if="row"> · {{ row.code }} · {{ row.unit }}</template></DialogDescription
         ></DialogHeader
       >
-      <p v-if="loading" role="status" class="text-sm text-muted-foreground">{{ t('loading') }}</p>
-      <div v-else-if="failed" role="alert" class="grid justify-items-start gap-3 text-sm text-destructive">
-        <p>{{ mt('failure') }}</p>
-        <DataActionButton action="refresh" :label="mt('read')" @click="load(true)" />
-      </div>
-      <template v-else-if="row">
-        <p v-if="reloaded" role="status" class="text-xs text-muted-foreground">{{ mt('refreshed') }}</p>
-        <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span
-            >{{ lt(isActive ? 'ACTIVE' : 'ARCHIVED')
-            }}<template v-if="isActive"> · {{ t(statusKey[row.status]) }}</template></span
-          ><span class="text-xs text-muted-foreground">{{ t('updated') }}: {{ date(row.updatedAt) }}</span>
+      <DialogBody>
+        <p v-if="loading" role="status" class="text-sm text-muted-foreground">{{ t('loading') }}</p>
+        <div v-else-if="failed" role="alert" class="grid justify-items-start gap-3 text-sm text-destructive">
+          <p>{{ mt('failure') }}</p>
+          <DataActionButton action="refresh" :label="mt('read')" @click="load(true)" />
         </div>
-        <dl class="grid grid-cols-3 gap-3 border p-3 text-sm">
-          <div
-            v-for="metric in [
-              { key: 'quantity' as const, value: row.quantity },
-              { key: 'reserved' as const, value: row.reservedQuantity ?? 0 },
-              { key: 'available' as const, value: row.availableQuantity ?? row.quantity },
-            ]"
-            :key="metric.key"
-          >
-            <dt class="text-xs text-muted-foreground">{{ t(metric.key) }}</dt>
-            <dd class="mt-2 break-words font-semibold tabular-nums">
-              {{ number(metric.value) }} {{ row.unit }}
-            </dd>
+        <template v-else-if="row">
+          <p v-if="reloaded" role="status" class="text-xs text-muted-foreground">{{ mt('refreshed') }}</p>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span
+              >{{ lt(isActive ? 'ACTIVE' : 'ARCHIVED')
+              }}<template v-if="isActive"> · {{ t(statusKey[row.status]) }}</template></span
+            ><span class="text-xs text-muted-foreground">{{ t('updated') }}: {{ date(row.updatedAt) }}</span>
           </div>
-        </dl>
-        <p class="text-xs leading-5 text-muted-foreground">{{ mt('stockHint') }}</p>
-        <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span>{{ t('threshold') }}: {{ number(row.reorderPoint) }} {{ row.unit }}</span
-          ><span v-if="isActive">{{ t('shortage') }}: {{ number(row.shortage) }} {{ row.unit }}</span>
-        </div>
-        <p v-if="!isActive" class="border p-3 text-sm text-muted-foreground">
-          {{ mt('archivedHint') }}
-        </p>
-        <div class="flex flex-wrap gap-2">
-          <Button v-if="isActive" @click="action('ADJUST')">{{ t('adjust') }}</Button
-          ><Button v-if="isActive" variant="outline" @click="$emit('replenish', row.id)">{{
-            t('replenish')
-          }}</Button
-          ><Button variant="outline" @click="$emit('history', row.id)">{{ mt('history') }}</Button
-          ><Button variant="outline" @click="$emit('report', row.id)">{{ mt('report') }}</Button
-          ><Button variant="outline" @click="$emit('trend', row.id)">{{ tt('near') }}</Button>
-        </div>
-        <div class="grid min-w-0 gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            class="justify-self-start"
-            :aria-expanded="showChanges"
-            aria-controls="material-change-records"
-            @click="showChanges = !showChanges"
-            >{{ pt(showChanges ? 'hideHistory' : 'history') }}</Button
-          ><MaterialChanges
-            v-if="showChanges"
-            id="material-change-records"
-            :store-id="storeId"
-            :store-name="storeName"
-            :item-id="row.id"
-            :kind="changeKind"
-            :page="changePage"
-            :revision="revision"
-            @change="changePageState"
-          />
-        </div>
-        <Disclosure v-if="row.lifecycleChangedAt" class="text-xs leading-5 text-muted-foreground">
-          <template #label>{{ mt('lifecycle') }}</template>
-          <p class="mt-2 break-words">
-            {{ date(row.lifecycleChangedAt) }} · {{ row.lifecycleActorId }}<br />{{ row.lifecycleReason }}
+          <dl class="grid grid-cols-3 gap-3 border p-3 text-sm">
+            <div
+              v-for="metric in [
+                { key: 'quantity' as const, value: row.quantity },
+                { key: 'reserved' as const, value: row.reservedQuantity ?? 0 },
+                { key: 'available' as const, value: row.availableQuantity ?? row.quantity },
+              ]"
+              :key="metric.key"
+            >
+              <dt class="text-xs text-muted-foreground">{{ t(metric.key) }}</dt>
+              <dd class="mt-2 break-words font-semibold tabular-nums">
+                {{ number(metric.value) }} {{ row.unit }}
+              </dd>
+            </div>
+          </dl>
+          <p class="text-xs leading-5 text-muted-foreground">{{ mt('stockHint') }}</p>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span>{{ t('threshold') }}: {{ number(row.reorderPoint) }} {{ row.unit }}</span
+            ><span v-if="isActive">{{ t('shortage') }}: {{ number(row.shortage) }} {{ row.unit }}</span>
+          </div>
+          <p v-if="!isActive" class="border p-3 text-sm text-muted-foreground">
+            {{ mt('archivedHint') }}
           </p>
-        </Disclosure>
-        <div class="grid min-w-0 gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            class="justify-self-start"
-            :aria-expanded="showUsage"
-            aria-controls="material-detail-related"
-            @click="showUsage = !showUsage"
-            >{{ ut(showUsage ? 'hide' : 'show') }}</Button
-          ><MaterialUsage
-            v-if="showUsage"
-            id="material-detail-related"
-            :item-id="row.id"
-            :store-id="storeId"
-            :store-name="storeName"
-            :view="usageView"
-            :page="usagePage"
-            :disabled="loading"
-            :revision="revision"
-            @change="usageChange"
-            @inspect="inspect"
-          />
-        </div>
-        <div class="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-          <Button v-if="isActive" variant="ghost" @click="action('NAME')">{{ pt('edit') }}</Button>
-          <Button variant="ghost" @click="action('LIFECYCLE')">{{
-            lt(isActive ? 'archive' : 'restore')
-          }}</Button
-          ><DataActionButton action="refresh" :label="mt('read')" variant="ghost" @click="load(true)" />
-        </div>
-      </template>
+          <div class="flex flex-wrap gap-2">
+            <Button v-if="isActive" @click="action('ADJUST')">{{ t('adjust') }}</Button
+            ><Button v-if="isActive" variant="outline" @click="$emit('replenish', row.id)">{{
+              t('replenish')
+            }}</Button
+            ><Button variant="outline" @click="$emit('history', row.id)">{{ mt('history') }}</Button
+            ><Button variant="outline" @click="$emit('report', row.id)">{{ mt('report') }}</Button
+            ><Button variant="outline" @click="$emit('trend', row.id)">{{ tt('near') }}</Button>
+          </div>
+          <Disclosure v-model:open="showChanges">
+            <template #label>{{ pt(showChanges ? 'hideHistory' : 'history') }}</template>
+            <MaterialChanges
+              :store-id="storeId"
+              :store-name="storeName"
+              :item-id="row.id"
+              :kind="changeKind"
+              :page="changePage"
+              :revision="revision"
+              @change="changePageState"
+            />
+          </Disclosure>
+          <Disclosure v-if="row.lifecycleChangedAt" class="text-xs leading-5 text-muted-foreground">
+            <template #label>{{ mt('lifecycle') }}</template>
+            <p class="mt-2 break-words">
+              {{ date(row.lifecycleChangedAt) }} · {{ row.lifecycleActorId }}<br />{{ row.lifecycleReason }}
+            </p>
+          </Disclosure>
+          <Disclosure v-model:open="showUsage">
+            <template #label>{{ ut(showUsage ? 'hide' : 'show') }}</template>
+            <MaterialUsage
+              :item-id="row.id"
+              :store-id="storeId"
+              :store-name="storeName"
+              :view="usageView"
+              :page="usagePage"
+              :disabled="loading"
+              :revision="revision"
+              @change="usageChange"
+              @inspect="inspect"
+            />
+          </Disclosure>
+        </template>
+      </DialogBody>
+      <div v-if="!loading && !failed && row" class="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+        <Button v-if="isActive" variant="ghost" @click="action('NAME')">{{ pt('edit') }}</Button>
+        <Button variant="ghost" @click="action('LIFECYCLE')">{{
+          lt(isActive ? 'archive' : 'restore')
+        }}</Button
+        ><DataActionButton action="refresh" :label="mt('read')" variant="ghost" @click="load(true)" />
+      </div>
     </DialogContent></Dialog
   >
   <InventoryEditor

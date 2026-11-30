@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import type { OrderCreatedIntegrationEvent } from '@lingdian/contracts';
+import type { IntegrationProvider, OrderCreatedIntegrationEvent } from '@lingdian/contracts';
 import { Prisma, type IntegrationOutbox, type OrderSource } from '@lingdian/db';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -56,9 +56,8 @@ export class IntegrationOutboxService implements OnApplicationBootstrap, OnModul
     private readonly stores: StoreContextResolver,
   ) {}
 
-  async onApplicationBootstrap(): Promise<void> {
+  onApplicationBootstrap(): void {
     if (this.catalog.enabledDeploymentProviders().length === 0) return;
-    await this.recoverAbandonedClaims();
     this.timer = setInterval(() => this.triggerFlush(), POLL_INTERVAL_MS);
     this.timer.unref?.();
     this.triggerFlush();
@@ -107,13 +106,17 @@ export class IntegrationOutboxService implements OnApplicationBootstrap, OnModul
 
   async flush(): Promise<void> {
     if (this.flushing) return;
+    const providers = this.catalog.enabledDeploymentProviders();
+    if (!providers.length) return;
     this.flushing = true;
     try {
+      await this.recoverAbandonedClaims();
       const pending = await this.prisma.integrationOutbox.findMany({
         where: {
           ...(this.stores.mode === 'multi' ? {} : { storeId: this.stores.primaryStoreId() }),
           status: 'PENDING',
           nextAttemptAt: { lte: new Date() },
+          OR: providers.map(enabledStoreProvider),
         },
         orderBy: { createdAt: 'asc' },
         take: BATCH_SIZE,
@@ -125,24 +128,25 @@ export class IntegrationOutboxService implements OnApplicationBootstrap, OnModul
   }
 
   private async deliverOne(row: IntegrationOutbox): Promise<void> {
+    const lockedAt = new Date();
     const claimed = await this.prisma.integrationOutbox.updateMany({
-      where: { id: row.id, status: 'PENDING' },
-      data: { status: 'PROCESSING', lockedAt: new Date() },
+      where: {
+        id: row.id, status: 'PENDING', attempts: row.attempts, nextAttemptAt: { lte: lockedAt },
+        ...enabledStoreProvider(row.provider),
+      },
+      data: { status: 'PROCESSING', lockedAt },
     });
     if (claimed.count !== 1) return;
 
     const adapter = this.catalog.adapter(row.provider);
+    const claim = { id: row.id, status: 'PROCESSING' as const, lockedAt };
     try {
       if (!adapter) throw new Error('Connector adapter is unavailable');
       await adapter.deliver(row.payload as unknown as OrderCreatedIntegrationEvent);
-      await this.prisma.integrationOutbox.update({
-        where: { id: row.id },
-        data: { status: 'DELIVERED', deliveredAt: new Date(), lockedAt: null, lastError: null },
-      });
     } catch (error) {
       const attempts = row.attempts + 1;
-      await this.prisma.integrationOutbox.update({
-        where: { id: row.id },
+      await this.prisma.integrationOutbox.updateMany({
+        where: claim,
         data: {
           status: attempts >= MAX_ATTEMPTS ? 'DEAD_LETTER' : 'PENDING',
           attempts,
@@ -151,7 +155,12 @@ export class IntegrationOutboxService implements OnApplicationBootstrap, OnModul
           lastError: safeErrorMessage(error),
         },
       });
+      return;
     }
+    await this.prisma.integrationOutbox.updateMany({
+      where: claim,
+      data: { status: 'DELIVERED', deliveredAt: new Date(), lockedAt: null, lastError: null },
+    });
   }
 
   private recoverAbandonedClaims(): Promise<{ count: number }> {
@@ -208,6 +217,10 @@ export class IntegrationOutboxService implements OnApplicationBootstrap, OnModul
       },
     };
   }
+}
+
+function enabledStoreProvider(provider: IntegrationProvider): Prisma.IntegrationOutboxWhereInput {
+  return { provider, store: { integrations: { some: { provider, enabled: true } } } };
 }
 
 function retryDelayMs(attempt: number): number {

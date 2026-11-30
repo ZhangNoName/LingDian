@@ -53,6 +53,7 @@ export const accountZh = {
   changeFailed: '密码修改未完成，请核对后重试。',
   nicknameFailed: '昵称保存失败，请稍后重试。',
   requestFailed: '操作未完成，请稍后重试。',
+  sessionUnavailable: '暂时无法验证登录状态，请稍后重试。',
   logoutFailed: '服务端退出未确认，本机登录状态已清除。',
 } as const
 export type AccountKey = keyof typeof accountZh
@@ -110,6 +111,7 @@ export const accountEn: Record<AccountKey, string> = {
   changeFailed: 'Could not change the password. Check the details and retry.',
   nicknameFailed: 'Could not save the nickname. Please retry.',
   requestFailed: 'Could not complete this action. Please retry.',
+  sessionUnavailable: 'Could not verify your session. Please try again.',
   logoutFailed: 'Server sign-out was not confirmed. This browser session has been cleared.',
 }
 export function useAccountLocale() {

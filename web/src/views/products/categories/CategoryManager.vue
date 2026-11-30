@@ -119,23 +119,32 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
-  <Dialog :open="open" @update:open="close"
-    ><DialogContent class="max-h-[92dvh] max-w-3xl overflow-y-auto" :close-label="t('close')" :close-disabled="busy" :aria-describedby="undefined"
-      ><DialogHeader
-        ><DialogTitle>{{ t(editing ? (selected ? 'edit' : 'new') : 'title') }}</DialogTitle></DialogHeader
-      >
+  <Dialog :open="open" @update:open="close">
+    <DialogContent
+      class="max-h-[96dvh] max-w-3xl grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-2 overflow-hidden p-3 sm:gap-4 sm:p-5"
+      :close-label="t('close')" :close-disabled="busy" :aria-describedby="undefined"
+    >
+      <DialogHeader class="min-w-0 pe-10">
+        <div class="flex flex-wrap items-baseline gap-x-3">
+          <DialogTitle>{{ t(editing ? (selected ? 'edit' : 'new') : 'title') }}</DialogTitle>
+          <span v-if="!editing && !loading && !failed" class="text-sm text-muted-foreground">
+            {{ number(result?.total ?? 0) }} {{ t('total') }}
+          </span>
+        </div>
+      </DialogHeader>
       <CategoryEditor
         v-if="editing"
         :store-id="storeId"
         :category="selected"
+        :leaving="!!leaving"
         @busy="busy = $event"
         @dirty="formDirty = $event"
         @saved="onSaved"
         @cancel="requestLeave('back')"
       />
-      <div v-else class="grid min-w-0 gap-4">
+      <div v-else class="flex min-h-0 min-w-0 flex-col gap-2">
         <form id="category-filters" class="flex items-end gap-2" @submit.prevent="search">
-          <label class="grid min-w-0 grow gap-1 text-xs text-muted-foreground"
+          <label class="grid min-w-0 grow grid-cols-[auto_minmax(0,1fr)] items-center gap-2 text-xs text-muted-foreground"
             >{{ t('search')
             }}<Input
               v-model="keyword"
@@ -150,7 +159,7 @@ onBeforeUnmount(() => {
           <Button type="button" variant="ghost" :disabled="loading" @click="reset">{{ t('reset') }}</Button>
         </ListToolbar>
         <p v-if="dirty" role="status" class="text-sm text-amber-800">{{ t('dirty') }}</p>
-        <p v-if="saved" role="status" class="text-sm text-emerald-700">{{ t('saved') }}</p>
+        <p v-else-if="saved" role="status" class="text-sm text-emerald-700">{{ t('saved') }}</p>
         <p v-if="loading" role="status" class="help">{{ t('loading') }}</p>
         <div v-else-if="failed" role="alert">
           <p>{{ t('failed') }}</p>
@@ -158,7 +167,7 @@ onBeforeUnmount(() => {
         </div>
         <p v-else-if="!result?.total" class="help py-6 text-center">{{ t('empty') }}</p>
         <template v-else>
-          <Table framed tabindex="0" container-class="hidden sm:block" :aria-label="t('title')" class="border-collapse text-start">
+          <Table framed tabindex="0" container-class="hidden min-h-0 overscroll-contain sm:block" :aria-label="t('title')" class="border-collapse text-start">
             <thead><tr><th scope="col">{{ t('name') }}</th><th scope="col">{{ t('visible') }}</th><th scope="col">{{ t('sort') }}</th><th scope="col">{{ t('products') }}</th><th scope="col">{{ t('active') }}</th><th scope="col">{{ t('edit') }}</th></tr></thead>
             <tbody>
               <tr v-for="row in result.items" :key="row.id">
@@ -171,7 +180,7 @@ onBeforeUnmount(() => {
               </tr>
             </tbody>
           </Table>
-          <ul class="table-scroll grid gap-3 sm:hidden">
+          <ul tabindex="0" :aria-label="t('title')" class="table-scroll grid min-h-0 gap-3 overscroll-contain sm:hidden">
             <li v-for="row in result.items" :key="row.id" class="grid min-w-0 gap-3 border p-3 text-sm">
               <div class="flex items-start justify-between gap-2">
                 <strong class="min-w-0 break-words">{{ row.name }}</strong
@@ -188,20 +197,16 @@ onBeforeUnmount(() => {
             </li>
           </ul>
         </template>
-        <div v-if="!loading && !failed" class="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span>{{ number(result?.total ?? 0) }} {{ t('total') }}</span>
-          <div class="flex gap-2">
-            <TablePagination
-              :page="page"
-              :page-size="pageSize"
-              @update:page-size="pageSize = $event; go(1)"
-              :pages="Math.ceil((result?.total ?? 0) / pageSize)"
-              :disabled="dirty"
-              @update:page="go($event)"
-            />
-          </div>
-        </div>
-        <p class="help">{{ t('countHint') }}</p>
+        <TablePagination
+          v-if="!loading && !failed"
+          class="shrink-0"
+          :page="page"
+          :page-size="pageSize"
+          @update:page-size="pageSize = $event; go(1)"
+          :pages="Math.ceil((result?.total ?? 0) / pageSize)"
+          :disabled="dirty"
+          @update:page="go($event)"
+        />
       </div>
       <div v-if="leaving" role="alert" class="grid gap-3 border p-3">
         <p class="text-sm">{{ t('leaveHint') }}</p>
@@ -210,7 +215,7 @@ onBeforeUnmount(() => {
           ><Button variant="outline" @click="leave(leaving)">{{ t('discard') }}</Button>
         </div>
       </div>
-    </DialogContent></Dialog
-  >
+    </DialogContent>
+  </Dialog>
 </template>
 <style scoped src="../catalog-management.css"></style>

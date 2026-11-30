@@ -76,6 +76,7 @@ import SkeletonBox from "@/components/app/SkeletonBox.vue";
 import Layout from "@/layout/layout.vue";
 import { fetchMenu, peekMenu } from "@/services/catalog";
 import { addCartItem, cartLineId, clearCart, getCartSummary, setCartQuantity } from "@/services/cart";
+import { customerAuth } from "@/services/auth";
 import { requireCustomerAuth } from "@/services/auth-navigation";
 import { canCheckout } from "@/services/checkout-state";
 import { resolveMenuViewState, type MenuViewState } from "@/services/menu-view-state";
@@ -153,6 +154,8 @@ onShow(() => {
   cartOpen.value = false;
   cartSummary.value = getCartSummary();
 });
+
+watch(() => customerAuth.getUser()?.userId, () => { cartSummary.value = getCartSummary(); });
 
 watch(hasCart, (hasItems) => {
   if (!hasItems) cartOpen.value = false;

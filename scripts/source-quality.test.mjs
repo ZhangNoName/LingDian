@@ -9,7 +9,10 @@ const sourceRoots = [
   'admin/src',
   'web/src',
   'uniapp/src',
+  'mobile/src',
+  'services/observability/src',
   'common/src',
+  'packages/console-ui/src',
   'packages/contracts/src',
   'packages/db/src',
   'packages/icons/src',
@@ -17,12 +20,13 @@ const sourceRoots = [
 ];
 const maxProductionLines = 600;
 
-const workspaceEntries = new Map([
-  ['@lingdian/common', 'common/src/index.ts'],
-  ['@lingdian/contracts', 'packages/contracts/src/index.ts'],
-  ['@lingdian/db', 'packages/db/src/index.ts'],
-  ['@lingdian/icons', 'packages/icons/src/index.ts'],
-  ['@lingdian/observability', 'packages/observability/src/index.ts'],
+const workspaceSources = new Map([
+  ['@lingdian/common', 'common/src'],
+  ['@lingdian/console-ui', 'packages/console-ui/src'],
+  ['@lingdian/contracts', 'packages/contracts/src'],
+  ['@lingdian/db', 'packages/db/src'],
+  ['@lingdian/icons', 'packages/icons/src'],
+  ['@lingdian/observability', 'packages/observability/src'],
 ]);
 
 async function collectSourceFiles() {
@@ -35,12 +39,12 @@ async function walk(directory, files) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) await walk(path, files);
-    else if (['.ts', '.vue'].includes(extname(entry.name)) && !isTestSource(entry.name)) files.push(path);
+    else if (['.ts', '.tsx', '.vue', '.mjs'].includes(extname(entry.name)) && !isTestSource(entry.name)) files.push(path);
   }
 }
 
 function isTestSource(name) {
-  return /\.(?:spec|test)\.ts$/.test(name) || name.endsWith('.d.ts');
+  return /\.(?:spec|test)\.(?:tsx?|mjs)$/.test(name) || name.endsWith('.d.ts');
 }
 
 function display(path) {
@@ -95,20 +99,20 @@ function resolveImport(importer, specifier, fileSet) {
     if (!['admin', 'web', 'uniapp'].includes(application)) return null;
     base = join(root, application, 'src', specifier.slice(2));
   } else {
-    const workspacePackage = [...workspaceEntries.keys()]
+    const workspacePackage = [...workspaceSources.keys()]
       .sort((left, right) => right.length - left.length)
       .find((name) => specifier === name || specifier.startsWith(`${name}/`));
     if (!workspacePackage) return null;
-    const entry = workspaceEntries.get(workspacePackage);
-    if (specifier === workspacePackage) return normalize(join(root, entry));
-    base = join(root, dirname(entry), specifier.slice(workspacePackage.length + 1));
+    base = join(root, workspaceSources.get(workspacePackage), specifier.slice(workspacePackage.length));
   }
 
   const candidates = [
     base,
     `${base}.ts`,
+    `${base}.tsx`,
     `${base}.vue`,
     join(base, 'index.ts'),
+    join(base, 'index.tsx'),
     join(base, 'index.vue'),
   ].map(normalize);
   return candidates.find((candidate) => fileSet.has(candidate)) ?? null;

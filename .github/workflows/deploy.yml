@@ -94,8 +94,9 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          bash -n deploy/scripts/*.sh
-          bash -n deploy/observability/observability.sh
+          for script in deploy/scripts/*.sh deploy/observability/observability.sh; do
+            bash -n "$script"
+          done
           grep -Eq '^OBSERVABILITY_ENABLED=true$' deploy/production.env.example
           grep -Fq 'dotenv_get OBSERVABILITY_ENABLED' deploy/scripts/deploy-all.sh
           grep -Eq 'bash .*observability_script.* install' deploy/scripts/deploy-all.sh

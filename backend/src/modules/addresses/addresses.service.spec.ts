@@ -174,3 +174,12 @@ test('editing rejects a duplicate or an empty required field without changing th
   }), { status: 400 });
   assert.deepEqual(await service.findOwnedAddress('user-1', saved.id), saved);
 });
+
+test('creating an address rejects whitespace-only required fields before saving', async () => {
+  const persistence = new AddressPersistence();
+  const service = new AddressesService(persistence as never);
+  for (const field of ['recipientName', 'provinceName', 'cityName', 'countyName', 'detailInfo']) {
+    await assert.rejects(service.create('user-1', { ...addressInput, [field]: '  ' }), { status: 400 });
+  }
+  assert.equal(persistence.rows.length, 0);
+});

@@ -21,8 +21,8 @@ import { mapProductRecord } from './products.mapper';
 import { StoreContextResolver } from '../stores/store-context.resolver';
 import { ProductConfigurationService } from './product-configuration.service';
 import {
-  PRODUCT_LIST_SELECT,
-  PRODUCT_MANAGEMENT_INCLUDE,
+  productListSelect,
+  productManagementInclude,
   productMenuInclude,
 } from './product-query-shapes';
 
@@ -114,7 +114,7 @@ export class ProductsService {
         OR: [
           { name: { contains: keyword } },
           { description: { contains: keyword } },
-          { category: { name: { contains: keyword } } },
+          { category: { storeId: { in: effectiveStoreIds }, name: { contains: keyword } } },
           { skus: { some: { skuName: { contains: keyword } } } },
         ],
       } : {}),
@@ -122,8 +122,8 @@ export class ProductsService {
     const [products, total] = await Promise.all([
       this.prisma.product.findMany({
         where,
-        select: PRODUCT_LIST_SELECT,
-        orderBy: { updatedAt: 'desc' },
+        select: productListSelect(effectiveStoreIds),
+        orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),
@@ -135,8 +135,8 @@ export class ProductsService {
         id: product.id,
         configuration_version: product.configurationVersion,
         store_id: product.storeId,
-        category_id: product.categoryId,
-        category: product.category?.name ?? '',
+        category_id: product.category?.storeId === product.storeId ? product.categoryId : '',
+        category: product.category?.storeId === product.storeId ? product.category.name : '',
         name: product.name,
         description: product.description,
         image_url: product.imageUrl,
@@ -174,6 +174,7 @@ export class ProductsService {
     const skuWhere: Prisma.ProductSKUWhereInput = { product: { storeId: { in: effectiveStoreIds } } };
     const bindingWhere: Prisma.ProductSelectionGroupWhereInput = {
       isEnabled: true,
+      group: { storeId: { in: effectiveStoreIds } },
       OR: [
         { product: { storeId: { in: effectiveStoreIds } } },
         { variant: { product: { storeId: { in: effectiveStoreIds } } } },
@@ -235,7 +236,7 @@ export class ProductsService {
           },
         },
       },
-      include: PRODUCT_MANAGEMENT_INCLUDE,
+      include: productManagementInclude([store.id]),
     });
 
     this.invalidateProductStats();
@@ -370,7 +371,7 @@ export class ProductsService {
         id: productId,
         storeId: { in: effectiveStoreIds },
       },
-      include: PRODUCT_MANAGEMENT_INCLUDE,
+      include: productManagementInclude(effectiveStoreIds),
     });
 
     if (!product) {

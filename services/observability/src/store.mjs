@@ -37,6 +37,7 @@ export function openEventStore(path) {
       PRIMARY KEY (scope, fingerprint)
     ) STRICT;
     CREATE INDEX IF NOT EXISTS alerts_scope_activity ON alerts (scope, resolved_at, received_at);
+    CREATE INDEX IF NOT EXISTS alerts_expiry ON alerts (resolved_at, scope) WHERE resolved_at IS NOT NULL;
   `)
 
   const insert = db.prepare(`
@@ -96,6 +97,7 @@ export function openEventStore(path) {
     ORDER BY resolved_at IS NOT NULL, COALESCE(resolved_at, started_at) DESC, fingerprint LIMIT ?
   `)
   const trimMetrics = db.prepare('DELETE FROM metric_snapshots WHERE updated_at < ?')
+  const expiredAlertScopes = db.prepare('SELECT DISTINCT scope FROM alerts WHERE resolved_at < ?')
   const trimAlerts = db.prepare(`
     DELETE FROM alerts WHERE scope = ? AND fingerprint IN (
       SELECT fingerprint FROM alerts WHERE scope = ? AND resolved_at < ? LIMIT 2000
@@ -173,8 +175,10 @@ export function openEventStore(path) {
     prune(before, scopes) {
       trim.run(before)
       trimMetrics.run(before)
+      const cutoffTime = new Date(before).toISOString()
+      // Retention still applies after a project's credentials have been removed.
+      for (const { scope } of expiredAlertScopes.all(cutoffTime)) trimAlerts.run(scope, scope, cutoffTime)
       for (const scope of scopes) {
-        trimAlerts.run(scope, scope, new Date(before).toISOString())
         const oldest = cutoff.get(scope)
         if (oldest) trimScope.run(scope, oldest.recorded_at, oldest.sequence)
       }
