@@ -21,6 +21,9 @@ const error = ref('')
 const dirty = computed(() => name.value.trim() !== (platformBranding.value?.name ?? '')
   || logo.value !== undefined || icon.value !== undefined)
 const imageField = {
+  chooseLabel: '选择图片',
+  replaceLabel: '更换图片',
+  unavailableLabel: '图片无法读取',
   accept: BRANDING_IMAGE_TYPES,
   maxBytes: BRANDING_IMAGE_MAX_BYTES,
   hint: 'PNG、JPG 或 WebP，最大 3 MB。',
