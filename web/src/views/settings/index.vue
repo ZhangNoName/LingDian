@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { readMerchantViewData } from '@/lib/merchant-view-data'
 import DataActionButton from '@/components/DataActionButton.vue'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import type { IntegrationCapabilityContract, IntegrationProvider } from '@lingdian/contracts'
 import { Badge } from '@lingdian/console-ui/badge'
 import { Button } from '@lingdian/console-ui/button'
@@ -13,6 +13,10 @@ import { listStoreIntegrations, setStoreIntegrationEnabled } from '@/services/in
 import { loadSingleStoreCapabilities, assertCapabilitiesForStore } from './settings-state'
 import { useSettingsLocale, type SettingsKey } from './messages'
 import StoreBrandingCard from './StoreBrandingCard.vue'
+import { openNicknameDialogKey } from '@/components/account/nickname-dialog'
+const openNickname = inject(openNicknameDialogKey)
+const router = useRouter()
+const route = useRoute()
 const { t, locale } = useSettingsLocale(),
   stores = computed(() => merchantStore.stores.value.filter((store) => store.id === merchantStore.selectedId.value)),
   store = computed(() => (stores.value.length === 1 ? stores.value[0] : undefined)),
@@ -89,12 +93,9 @@ onBeforeUnmount(() => {
     <Card class="gap-0 p-5">
       <h2 class="font-semibold">{{ t('account') }}</h2>
       <div class="mt-4 flex flex-wrap gap-3">
-        <Button as-child variant="outline">
-          <RouterLink :to="{ name: 'profile-nickname' }">{{ t('nickname') }}</RouterLink>
-        </Button>
-        <Button as-child variant="outline">
-          <RouterLink :to="{ name: 'change-password' }">{{ t('password') }}</RouterLink>
-        </Button>
+        <Button type="button" variant="outline" aria-haspopup="dialog" data-nickname-trigger @click="openNickname">{{ t('nickname') }}</Button>
+        <Button type="button" variant="outline" aria-haspopup="dialog" data-password-trigger
+          @click="router.replace({ query: { ...route.query, edit: 'password' }, hash: route.hash })">{{ t('password') }}</Button>
       </div>
     </Card>
     <StoreBrandingCard v-if="store" :key="store.id" :store-id="store.id" :store-name="store.name" />

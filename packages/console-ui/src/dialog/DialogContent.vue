@@ -17,20 +17,21 @@ defineOptions({ inheritAttrs: false })
 
 const props = defineProps<DialogContentProps & {
   class?: string
+  overlayClass?: string
   closeLabel?: string
   closeDisabled?: boolean
   side?: 'left' | 'right'
 }>()
 const emit = defineEmits<DialogContentEmits>()
 const forwarded = useForwardPropsEmits(computed(() => {
-  const { class: _class, closeLabel: _closeLabel, closeDisabled: _closeDisabled, side: _side, ...rest } = props
+  const { class: _class, overlayClass: _overlayClass, closeLabel: _closeLabel, closeDisabled: _closeDisabled, side: _side, ...rest } = props
   return rest
 }), emit)
 </script>
 
 <template>
   <DialogPortal>
-    <DialogOverlay />
+    <DialogOverlay :class="props.overlayClass" />
     <DialogContent
       :data-slot="props.side ? 'sheet-content' : 'dialog-content'"
       v-bind="{ ...$attrs, ...forwarded }"

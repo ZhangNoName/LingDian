@@ -26,7 +26,7 @@ export const router = createRouter({
           { path: 'finance', name: 'finance', component: () => import('@/views/finance/index.vue'), meta: { title: '财务结算' } },
         ] : []),
         { path: 'settings', name: 'settings', component: () => import('@/views/settings/index.vue'), meta: { title: '系统设置' } },
-        { path: 'profile/nickname', name: 'profile-nickname', component: () => import('@/views/profile/nickname.vue'), meta: { title: '设置昵称' } },
+        { path: 'profile/nickname', name: 'profile-nickname', redirect: { name: 'settings', query: { edit: 'nickname' } } },
         { path: 'password/change', name: 'change-password', component: () => import('@/views/auth/change-password.vue'), meta: { title: '修改密码' } },
       ],
     },
@@ -43,8 +43,11 @@ router.beforeEach(async (to) => {
     return { name: 'login', query: { redirect: to.fullPath, notice: 'session-unavailable' } }
   }
   if (authenticated) {
-    if (merchantSession.getUser()?.mustChangePassword && to.name !== 'change-password') {
-      return { name: 'change-password' }
+    if (merchantSession.getUser()?.mustChangePassword) {
+      return to.name === 'change-password' || { name: 'change-password' }
+    }
+    if (to.name === 'change-password') {
+      return { name: 'settings', query: { edit: 'password' }, replace: true }
     }
     return true
   }

@@ -40,11 +40,9 @@
     </nav>
 
     <div class="grid shrink-0 gap-1 border-t border-sidebar-border p-3">
-      <Button as-child variant="ghost" class="rounded-none" :size="collapsed ? 'icon' : 'default'" :class="!collapsed && 'w-full justify-start px-3'">
-        <RouterLink :to="{ name: 'profile-nickname' }" :aria-label="profileLabel" :title="collapsed ? userLabel : profileLabel" @click="$emit('navigate')">
-          <UserRound aria-hidden="true" />
-          <span v-if="!collapsed" class="truncate">{{ userLabel }}</span>
-        </RouterLink>
+      <Button type="button" aria-haspopup="dialog" :aria-label="profileLabel" :title="collapsed ? userLabel : profileLabel" @click="$emit('profile', $event)" variant="ghost" class="rounded-none" :size="collapsed ? 'icon' : 'default'" :class="!collapsed && 'w-full justify-start px-3'">
+        <UserRound aria-hidden="true" />
+        <span v-if="!collapsed" class="truncate">{{ userLabel }}</span>
       </Button>
       <Button
         type="button"
@@ -82,7 +80,7 @@ const props = withDefaults(defineProps<{
   loggingOut: boolean
 }>(), { mobile: false })
 
-defineEmits<{ navigate: []; logout: []; expand: [] }>()
+defineEmits<{ navigate: []; profile: [event: MouseEvent]; logout: []; expand: [] }>()
 
 const { locale } = useLocale()
 const english = computed(() => locale.value === 'en-US')

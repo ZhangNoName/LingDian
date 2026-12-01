@@ -22,6 +22,24 @@ describe('merchant router', () => {
     expect(resolved.matched[0]?.redirect).toBe('/')
   })
 
+  it('opens voluntary password changes in settings and enforces the standalone form for required changes', async () => {
+    const authenticated = vi.spyOn(merchantSession, 'ensureAccessToken').mockResolvedValue(true)
+    const user = vi.spyOn(merchantSession, 'getUser')
+    const account = { userId: 'merchant', sessionId: 'session', audience: 'merchant-api', roles: ['MERCHANT'] } as const
+    try {
+      user.mockReturnValue({ ...account, roles: ['MERCHANT'], mustChangePassword: false })
+      await router.push('/password/change')
+      expect(router.currentRoute.value.fullPath).toBe('/settings?edit=password')
+
+      user.mockReturnValue({ ...account, roles: ['MERCHANT'], mustChangePassword: true })
+      await router.push('/settings')
+      expect(router.currentRoute.value.name).toBe('change-password')
+    } finally {
+      authenticated.mockRestore()
+      user.mockRestore()
+    }
+  })
+
   it('shows a recoverable login page and preserves the destination during a session service outage', async () => {
     const refresh = vi.spyOn(merchantSession, 'ensureAccessToken').mockRejectedValue(new Error('network error'))
     try {
