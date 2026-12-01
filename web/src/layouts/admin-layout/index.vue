@@ -6,6 +6,7 @@
         :collapsed="navigation.isDesktopCollapsed.value"
         :user-label="userLabel"
         :logging-out="loggingOut"
+        @profile="openNickname"
         @logout="logout"
         @expand="navigation.toggleDesktop"
       />
@@ -54,15 +55,24 @@
           :collapsed="false"
           :user-label="userLabel"
           :logging-out="loggingOut"
+          @profile="openNickname"
           @navigate="navigation.closeMobile"
           @logout="logout"
         />
       </DialogContent>
     </div>
   </Dialog>
+  <ChangePasswordDialog />
+  <NicknameDialog v-model:open="nicknameOpen" v-model:nickname="savedNickname" :fallback-name="defaultUserLabel" @closed="restoreNicknameFocus" @saved="nicknameSaved = true" />
+  <ToastList :items="nicknameSaved ? [{ id: 1, text: accountText('nicknameSaved'), tone: 'success' }] : []" @dismiss="nicknameSaved = false" />
 </template>
 
 <script setup lang="ts">
+import { ToastList } from '@lingdian/console-ui/toast'
+import ChangePasswordDialog from '@/components/account/ChangePasswordDialog.vue'
+import NicknameDialog from '@/components/account/NicknameDialog.vue'
+import { openNicknameDialogKey } from '@/components/account/nickname-dialog'
+import { useAccountLocale } from '@/i18n/account'
 import InventoryAlertNotice from '@/components/layout/InventoryAlertNotice.vue'
 import { computed, onMounted, provide, ref, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
@@ -82,18 +92,45 @@ import { warehouseViewLockKey } from '@/config/warehouse-view-lock'
 
 const route = useRoute()
 const router = useRouter()
+const { t: accountText } = useAccountLocale()
+const nicknameOpen = ref(false)
+const nicknameSaved = ref(false)
+let nicknameTrigger: HTMLElement | null = null
+function openNickname(event?: MouseEvent) {
+  nicknameTrigger = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null
+  nicknameSaved.value = false
+  nicknameOpen.value = true
+}
+provide(openNicknameDialogKey, openNickname)
+watch(() => route.name === 'settings' && route.query.edit === 'nickname', requested => {
+  if (requested) openNickname()
+}, { immediate: true })
+watch(nicknameOpen, open => {
+  if (!open && route.name === 'settings' && route.query.edit === 'nickname') {
+    void router.replace({ query: { ...route.query, edit: undefined }, hash: route.hash })
+  }
+})
+function restoreNicknameFocus(event: Event) {
+  event.preventDefault()
+  const target = nicknameTrigger?.getClientRects().length ? nicknameTrigger :
+    document.querySelector<HTMLElement>('main [aria-haspopup="dialog"][data-nickname-trigger]')
+  target?.focus({ preventScroll: true })
+  nicknameTrigger = null
+}
 const navigation = createNavigationState()
 provide(warehouseViewLockKey, ref(false))
 const merchantUser = merchantSession.getUser()
 const loggingOut = ref(false)
 const loadingStores = ref(true)
 const storeLoadError = ref(false)
-const accountPage = computed(() => ['change-password', 'profile-nickname'].includes(String(route.name)))
+const accountPage = computed(() => route.name === 'change-password')
 const storeReady = computed(() => !loadingStores.value && !storeLoadError.value && !!merchantStore.selectedId.value)
 
 const { locale } = useLocale()
 const pageTitle = computed(() => localizedPageTitle(route.name, locale.value, route.query))
-const userLabel = computed(() => merchantUser ? `${locale.value === 'en-US' ? 'Merchant' : '商家'} ${merchantUser.userId.slice(-6)}` : locale.value === 'en-US' ? 'Merchant' : '商家账号')
+const savedNickname = ref<string | null>()
+const userLabel = computed(() => savedNickname.value ?? defaultUserLabel.value)
+const defaultUserLabel = computed(() => merchantUser ? `${locale.value === 'en-US' ? 'Merchant' : '商家'} ${merchantUser.userId.slice(-6)}` : locale.value === 'en-US' ? 'Merchant' : '商家账号')
 
 async function loadStores() {
   loadingStores.value = true
