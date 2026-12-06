@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@lingdian/console-ui/dialog'
 import { Input } from '@lingdian/console-ui/input'
 import { Button } from '@lingdian/console-ui/button'
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import DataActionButton from '@/components/DataActionButton.vue'
 import { merchantSession } from '@/auth/session'
 import { merchantAuthErrorKey } from '@/auth/user-message'
@@ -15,6 +16,7 @@ const emit = defineEmits<{ closed: [event: Event]; saved: [] }>()
 const { t } = useAccountLocale()
 const id = useId()
 function focusInput(event: Event) {
+  if (loading.value) return
   event.preventDefault()
   document.getElementById(id + '-value')?.focus({ preventScroll: true })
 }
@@ -81,13 +83,13 @@ async function save() {
         <DialogTitle>{{ t('nicknameTitle') }}</DialogTitle>
       </DialogHeader>
       <DialogBody class="px-5 py-4">
-        <form :id="id" class="grid gap-2" @submit.prevent="save">
+        <ContentSkeleton v-if="loading" :label="t('loading')" layout="form" :count="1" />
+        <form v-else :id="id" class="grid gap-2" @submit.prevent="save">
           <label :for="id + '-value'" class="sr-only">{{ t('nickname') }}</label>
           <div class="relative">
             <Input :id="id + '-value'" v-model="nickname" autocomplete="nickname" maxlength="32" required
               class="h-10 pe-16 shadow-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15"
-              :placeholder="t(loading ? 'loading' : 'nicknamePlaceholder')" :aria-busy="loading"
-              :readonly="loading || loadFailed" :disabled="saving" />
+              :placeholder="t('nicknamePlaceholder')" :readonly="loadFailed" :disabled="saving" />
             <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs tabular-nums text-muted-foreground">
               {{ nickname.length }} / 32
             </span>

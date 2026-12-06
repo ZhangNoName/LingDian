@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import { MONITORING_WINDOWS, type MonitoringSnapshot, type MonitoringWindow } from '@lingdian/contracts'
 import { Alert } from '@lingdian/console-ui/alert'
 import { Badge } from '@lingdian/console-ui/badge'
@@ -126,7 +127,7 @@ const runtime = computed(() => {
     </div>
 
     <PageError v-if="error && !snapshot" message="监控数据暂时无法读取。" @retry="refresh" />
-    <p v-else-if="!snapshot" role="status" class="text-sm text-muted-foreground">正在读取监控数据…</p>
+    <ContentSkeleton v-else-if="!snapshot" label="正在读取监控数据…" layout="dashboard" />
     <template v-else>
       <Alert v-if="error" role="status">刷新失败，当前显示最近一次采集的数据。</Alert>
       <Alert v-else-if="snapshot.observability?.stale" role="status">观测服务暂未收到新的性能快照。</Alert>

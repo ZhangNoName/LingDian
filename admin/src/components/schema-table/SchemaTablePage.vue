@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="Row extends object">
 import { Alert } from '@lingdian/console-ui/alert'
 import { Button } from '@lingdian/console-ui/button'
+import { Skeleton } from '@lingdian/console-ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@lingdian/console-ui/table'
 import { Refresh, Search } from '@lingdian/icons/admin'
 import { computed, ref, useId, useSlots, watch } from 'vue'
@@ -126,6 +127,7 @@ watch([() => props.data, () => props.columns], refreshFormattedValues, { immedia
       <Button type="button" variant="link" @click="emit('retry')">重新加载</Button>
     </Alert>
 
+    <span v-if="loading" role="status" class="sr-only">正在加载…</span>
     <div class="schema-table-page__table" data-scroll-owner="table" :aria-busy="loading">
       <Table
         class="schema-data-table"
@@ -148,7 +150,15 @@ watch([() => props.data, () => props.columns], refreshFormattedValues, { immedia
             </TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody>
+        <TableBody v-if="loading" aria-hidden="true">
+          <TableRow v-for="row in Math.min(5, pagination.pageSize)" :key="row" class="h-12 hover:bg-transparent!">
+            <TableCell v-for="column in visibleColumns" :key="columnKey(column)"
+              :data-fixed="fixedSide(column)" :style="fixedOffset(column)">
+              <Skeleton class="h-3.5 w-3/4 max-w-32" :class="{ 'ml-auto': column.align === 'right', 'mx-auto': column.align === 'center' }" />
+            </TableCell>
+          </TableRow>
+        </TableBody>
+        <TableBody v-else>
           <TableRow v-for="(row, index) in data" :key="rowId(row, index)">
             <TableCell
               v-for="column in visibleColumns"
@@ -179,19 +189,19 @@ watch([() => props.data, () => props.columns], refreshFormattedValues, { immedia
               </span>
             </TableCell>
           </TableRow>
-          <TableRow v-if="!data.length && !loading">
+          <TableRow v-if="!data.length">
             <TableCell :colspan="Math.max(1, visibleColumns.length)" class="h-28 text-center text-muted-foreground">
               <slot name="empty">{{ emptyText }}</slot>
             </TableCell>
           </TableRow>
         </TableBody>
       </Table>
-      <div v-if="loading" class="schema-data-table__loading" role="status">正在加载…</div>
     </div>
 
     <footer class="schema-table-page__pagination">
       <SchemaPaginationControls
         :pagination="pagination"
+        :loading="loading"
         @page-change="emit('page-change', $event)"
         @page-size-change="emit('page-size-change', $event)"
       />

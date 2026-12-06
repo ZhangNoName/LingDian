@@ -78,7 +78,7 @@ const emptyAddress: CreateUserAddressRequest = {
 export function AddressEditor({ id }: { id?: string }) {
   const query = useData<UserAddress[]>(addressesPath, !!id);
   const record = query.data?.find((address) => address.id === id);
-  if (id && !query.data) return <DataState pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
+  if (id && !query.data) return <DataState variant="form" pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
   if (id && !record) return <Empty title="这条收货地址已删除" icon="location-outline" />;
   return <AddressFields record={record} reload={async () => {
     const result = await query.refetch({ throwOnError: true });

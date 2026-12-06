@@ -3,9 +3,15 @@
     <template #header>
       <AppNavBar title="点单" />
       <StoreHeader v-if="menu" :store="menu.store" :service-mode="serviceMode" />
+      <view v-else-if="menuState === 'loading'" class="store-placeholder" aria-hidden="true">
+        <SkeletonBox class="loading-title" />
+      </view>
     </template>
     <view class="menu-layout">
-      <CategorySidebar :categories="menuCategories" :active-id="activeCategoryId" @select="handleCategorySelect" />
+      <view v-if="menuState === 'loading'" class="category-placeholder" aria-hidden="true">
+        <SkeletonBox v-for="index in 4" :key="index" class="loading-category" />
+      </view>
+      <CategorySidebar v-else :categories="menuCategories" :active-id="activeCategoryId" @select="handleCategorySelect" />
       <scroll-view
         class="product-list"
         scroll-y
@@ -15,10 +21,7 @@
         @scroll="handleProductScroll"
         @scrolltolower="loadMoreProducts"
       >
-        <view v-if="menuState === 'loading'" class="menu-state menu-state--loading" aria-live="polite">
-          <SkeletonBox class="loading-title" radius="sm" />
-          <SkeletonBox v-for="index in 3" :key="index" class="loading-item" radius="lg" />
-        </view>
+        <ContentSkeleton v-if="menuState === 'loading'" class="menu-placeholder" label="正在加载菜单…" variant="menu" />
         <view v-else-if="menuState === 'error'" class="menu-state">
           <text class="state-title">菜单加载失败</text>
           <text class="state-copy">暂时无法加载菜单，请检查网络后重试</text>
@@ -69,6 +72,7 @@ import { onLoad, onReady, onShow, onUnload } from "@dcloudio/uni-app";
 import AppNavBar from "@/components/app/AppNavBar.vue";
 import CartCheckoutBar from "@/components/menu/CartCheckoutBar.vue";
 import CartDrawer from "@/components/menu/CartDrawer.vue";
+import ContentSkeleton from "@/components/app/ContentSkeleton.vue";
 import CategorySidebar from "@/components/menu/CategorySidebar.vue";
 import MenuProductItem from "@/components/menu/MenuProductItem.vue";
 import StoreHeader from "@/components/menu/StoreHeader.vue";
@@ -88,7 +92,7 @@ import type { ServiceMode } from "@/types/store";
 const MENU_BATCH_SIZE = 12;
 const menu = shallowRef(peekMenu());
 const visibleProductCount = ref(MENU_BATCH_SIZE);
-const loading = ref(false);
+const loading = ref(!menu.value);
 const failed = ref(false);
 const activeCategoryId = ref("");
 const scrollIntoView = ref("");
@@ -341,25 +345,15 @@ async function goCheckout() {
   text-align: center;
 }
 
-.menu-state--loading {
-  align-content: start;
-  gap: 20rpx;
-  padding-top: 32rpx;
-}
-
-.loading-title,
-.loading-item {
-  width: 100%;
-}
+.menu-placeholder { padding: 20rpx 0; }
+.store-placeholder { padding: 24rpx; }
+.category-placeholder { display: grid; gap: 48rpx; align-content: start; padding: 36rpx 24rpx; }
+.loading-category { height: 28rpx; }
 
 .loading-title {
   width: 168rpx;
   height: 32rpx;
   justify-self: start;
-}
-
-.loading-item {
-  height: 168rpx;
 }
 
 .menu-state--empty {

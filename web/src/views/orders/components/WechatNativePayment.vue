@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { toDataURL } from 'qrcode'
 import { Button } from '@lingdian/console-ui/button'
@@ -90,7 +91,7 @@ onUnmounted(() => {
       <p v-else-if="payment?.state === 'WAITING'" role="status" class="text-sm text-muted-foreground">{{ t('wechatScanWaiting') }}</p>
       <p v-else-if="payment?.state === 'BLOCKED'" role="status" class="text-sm text-muted-foreground">{{ t('wechatScanBlocked') }}</p>
       <p v-else-if="payment?.state === 'UNAVAILABLE'" class="text-sm text-muted-foreground">{{ t('wechatScanUnavailable') }}</p>
-      <p v-else-if="!payment && !failed" role="status" class="text-sm text-muted-foreground">{{ t('loading') }}</p>
+      <ContentSkeleton v-else-if="!payment && !failed" :label="t('loading')" layout="detail" :count="1" />
       <div v-if="failed" class="flex flex-wrap items-center gap-2 text-sm text-destructive" role="alert">
         <p>{{ t('wechatScanError') }}</p>
         <DataActionButton action="refresh" :label="t('refresh')" :disabled="creating" @click="refresh()" />

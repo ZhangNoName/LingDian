@@ -8,9 +8,11 @@ test('optional integrations are disabled and unavailable by default', () => {
   assert.ok(settings.every((item) => !item.deploymentEnabled && !item.endpoint && !item.signingSecret));
 });
 
-test('an enabled connector requires an endpoint and a strong signing secret', () => {
+test('a platform connector requires both settings; store-only mode needs neither', () => {
   const errors: string[] = [];
   validateIntegrationEnv({ INTEGRATION_CASHIER_ENABLED: 'true' }, errors);
+  assert.equal(errors.length, 0);
+  validateIntegrationEnv({ INTEGRATION_CASHIER_ENABLED: 'true', INTEGRATION_CASHIER_SIGNING_SECRET: 'short' }, errors);
   assert.ok(errors.some((message) => message.includes('INTEGRATION_CASHIER_CONNECTOR_URL')));
   assert.ok(errors.some((message) => message.includes('INTEGRATION_CASHIER_SIGNING_SECRET')));
 });

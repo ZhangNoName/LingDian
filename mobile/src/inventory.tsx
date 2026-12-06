@@ -115,7 +115,7 @@ function MaterialRecord({ id }: { id: string }) {
   const { inventory } = useMerchantPaths();
   const { go } = useWorkspace();
   const query = useData<InventoryItemContract>(`${inventory}/items/${encodeURIComponent(id)}`);
-  if (!query.data) return <DataState pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
+  if (!query.data) return <DataState variant="detail" pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
   const item = query.data;
   const edit = (action: MaterialAction) => go({ type: 'form', name: 'inventory', action, id });
   return <Page>
@@ -147,7 +147,7 @@ function AlertRecord({ id }: { id: string }) {
   const { inventory } = useMerchantPaths();
   const { go } = useWorkspace();
   const query = useData<InventoryAlertRecord>(`${inventory}/alerts/${encodeURIComponent(id)}`);
-  if (!query.data) return <DataState pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
+  if (!query.data) return <DataState variant="detail" pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
   const item = query.data;
   return <Page>
     <View style={layout.split}><Text style={[layout.heading, layout.flex]}>{item.name}</Text><Badge label={statusNames[item.status]} tone={item.status === 'RESOLVED' ? 'green' : 'amber'} /></View>
@@ -168,7 +168,7 @@ function RecipeRecord({ id }: { id: string }) {
   const { inventory } = useMerchantPaths();
   const { go } = useWorkspace();
   const query = useData<InventoryRecipeRecord>(`${inventory}/recipes/${encodeURIComponent(id)}`);
-  if (!query.data) return <DataState pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
+  if (!query.data) return <DataState variant="detail" pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
   const item = query.data;
   return <Page>
     <Section title={item.productName}>
@@ -185,7 +185,7 @@ function PurchaseDetail({ id }: { id: string }) {
   const { inventory } = useMerchantPaths();
   const { go } = useWorkspace();
   const query = useData<PurchaseRecord>(`${inventory}/purchases/${encodeURIComponent(id)}`);
-  if (!query.data) return <DataState pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
+  if (!query.data) return <DataState variant="detail" pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
   const record = query.data;
   const open = record.status === 'OPEN' || record.status === 'PARTIAL';
   return <Page>
@@ -214,7 +214,7 @@ function StocktakeDetail({ id }: { id: string }) {
   const { inventory } = useMerchantPaths();
   const { go } = useWorkspace();
   const query = useData<StocktakeRecord>(`${inventory}/stocktakes/${encodeURIComponent(id)}`);
-  if (!query.data) return <DataState pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
+  if (!query.data) return <DataState variant="detail" pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
   const record = query.data;
   const action = (value: StocktakeAction) => go({ type: 'form', name: 'stocktakes', action: value, id });
   return <Page>

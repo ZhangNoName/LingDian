@@ -179,13 +179,14 @@ test("page actions stay outside the shared scroll viewport", async () => {
   assert.match(payBar, /min-height: var\(--ld-fixed-action-height/);
 });
 
-test("order history formats time and limits thumbnail density", async () => {
+test("order history limits product previews and uses separate detail and reorder controls", async () => {
   const historyCard = await readProjectFile("src/components/orders/OrderHistoryCard.vue");
 
   assert.match(historyCard, /formatOrderTime\(order\.createdAt\)/);
-  assert.match(historyCard, /order\.productThumbs\.slice\(0, 3\)/);
-  assert.match(historyCard, /v-if="order\.pickupCardCode"/);
-  assert.match(historyCard, /<AppActionButton[^>]+@activate="emitAction"/);
+  assert.match(historyCard, /order\.productSummary\.slice\(0, 2\)/);
+  assert.match(historyCard, /v-if="showPickupCode"/);
+  assert.match(historyCard, /<navigator[\s\S]*?order-detail\?id=[\s\S]*?<\/navigator>/);
+  assert.match(historyCard, /<\/navigator>[\s\S]*?<AppActionButton[^>]+@activate="\$emit\('reorder'\)"/);
 });
 
 test("checkout and the cart drawer share product rows with class-only WXSS rules", async () => {

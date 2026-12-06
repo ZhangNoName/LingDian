@@ -32,8 +32,9 @@
           @select="selectOption"
         />
       </template>
+      <ContentSkeleton v-else-if="loading" label="正在加载餐品…" variant="product" />
       <view v-else class="empty">
-        <text>{{ loading ? "正在加载餐品…" : loadError || "未找到餐品" }}</text>
+        <text>{{ loadError || "未找到餐品" }}</text>
         <AppActionButton v-if="loadError" size="small" variant="outline" @activate="loadProduct">重试</AppActionButton>
       </view>
     </view>
@@ -49,6 +50,7 @@ import { computed, reactive, ref } from "vue";
 import { onLoad, onShow } from "@dcloudio/uni-app";
 import AppNavBar from "@/components/app/AppNavBar.vue";
 import AppActionButton from "@/components/app/AppActionButton.vue";
+import ContentSkeleton from "@/components/app/ContentSkeleton.vue";
 import PriceText from "@/components/app/PriceText.vue";
 import Layout from "@/layout/layout.vue";
 import OptionGroup from "@/components/spec/OptionGroup.vue";
@@ -71,7 +73,7 @@ const orderPath = "/pages/order/order";
 const quantity = ref(1);
 const productDetail = ref<ProductDetail | null>(null);
 const productId = ref("");
-const loading = ref(false);
+const loading = ref(true);
 const loadError = ref("");
 const addingToCart = ref(false);
 const selected = reactive<ProductSelectionState>({});

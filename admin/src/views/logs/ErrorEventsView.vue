@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import type { OperationalErrorGroups } from '@lingdian/contracts'
 import { Alert } from '@lingdian/console-ui/alert'
 import { Badge } from '@lingdian/console-ui/badge'
@@ -43,7 +44,7 @@ onMounted(refresh)
     </PageHeader>
     <PageError v-if="failed && !data?.configured" message="独立观测服务暂不可用。" @retry="refresh" />
     <Alert v-else-if="failed" role="status">刷新失败，当前显示上次查询结果。</Alert>
-    <p v-if="!data && loading" class="text-sm text-muted-foreground" role="status">正在读取错误事件…</p>
+    <ContentSkeleton v-if="!data && loading" label="正在读取错误事件…" />
     <Card v-if="data?.configured === false && !failed" class="gap-3 p-5">
       <p class="text-sm">独立观测服务尚未接入。</p>
       <Button as-child variant="outline" class="self-start"><RouterLink to="/system/logs">查看系统日志</RouterLink></Button>

@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import type { IntegrationProvider, OrderCreatedIntegrationEvent } from '@lingdian/contracts';
 import type { ConnectorSettings } from './integration.config';
 
@@ -29,6 +29,19 @@ export class SignedConnectorAdapter implements IntegrationAdapter {
   }
 
   async deliver(event: OrderCreatedIntegrationEvent): Promise<void> {
+    await this.send(event);
+  }
+
+  async probe(storeId: string) {
+    await this.send({
+      event_id: randomUUID(), event_type: 'connector.test', schema_version: 1,
+      occurred_at: new Date().toISOString(), store_id: storeId,
+    });
+  }
+
+  private async send(event: OrderCreatedIntegrationEvent | {
+    event_id: string; event_type: 'connector.test'; schema_version: 1; occurred_at: string; store_id: string;
+  }) {
     const body = JSON.stringify(event);
     const timestamp = Math.floor(Date.now() / 1000).toString();
     const signature = createHmac('sha256', this.settings.signingSecret as string)

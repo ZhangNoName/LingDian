@@ -1,29 +1,25 @@
 <template>
   <Layout :show-tab-bar="false">
     <template #header>
-      <AppNavBar title="订单详情" show-back @back="goBack" />
+      <AppNavBar :title="statusTitle" show-back @back="goBack" />
     </template>
 
-    <view class="detail-content" :class="{ 'detail-with-action': canReorder }">
-      <view v-if="loadError" class="empty">
+    <view class="detail-content">
+      <view v-if="loadError" class="empty" role="alert">
         <text>{{ loadError }}</text>
         <AppActionButton size="small" variant="outline" @activate="loadDetail">重试</AppActionButton>
       </view>
-      <view v-else-if="detail" class="content">
-        <view class="status-block">
-          <view v-if="detail.pickupCardCode" class="pickup-card" :class="'pickup-' + detail.status">
-            <view class="pickup-heading">
-              <text class="pickup-label">{{ detail.pickupCodeLabel }}</text>
-              <text class="pickup-status status-title" role="status">{{ statusTitle }}</text>
-            </view>
-            <text class="pickup-code" :class="{ 'pickup-code-long': detail.pickupCardCode.length > 11 }">{{ detail.pickupCardCode }}</text>
-            <text v-if="statusHint" class="pickup-hint">{{ statusHint }}</text>
+      <template v-else-if="detail">
+        <view v-if="pickupCardCode || statusHint || pickupSubscription" class="status-card">
+          <view v-if="pickupCardCode" class="pickup-heading">
+            <text class="pickup-label">{{ detail.pickupCodeLabel }}</text>
+            <text class="pickup-code" :class="{ 'pickup-code-long': pickupCardCode.length > 11 }" selectable>{{ pickupCardCode }}</text>
           </view>
-          <view v-else>
-            <text class="status-title" role="status">{{ statusTitle }}</text>
-            <text v-if="statusHint" class="status-hint">{{ statusHint }}</text>
+          <view v-if="pickupCardCode && detail.expectedTime && detail.serviceMode !== 'delivery'" class="pickup-time">
+            <text>预计取餐时间</text>
+            <text class="time-value">{{ formatOrderTime(detail.expectedTime) }}</text>
           </view>
-          <view v-if="detail.rewardPoints != null" class="reward">本单获得{{ detail.rewardPoints }}积分</view>
+          <text v-if="statusHint" class="status-hint">{{ statusHint }}</text>
           <view v-if="pickupSubscription" class="pickup-subscription">
             <text v-if="pickupSubscription.subscribed" role="status" class="status-hint">已订阅取餐提醒</text>
             <AppActionButton v-else variant="outline" size="small" :loading="subscribing" @activate="subscribePickup">
@@ -32,15 +28,20 @@
           </view>
         </view>
 
-        <OrderDetailGoodsCard :detail="detail" />
-        <OrderInfoCard :rows="detail.infoRows" />
-      </view>
+        <OrderDetailGoodsCard :key="detail.id" :detail="detail" />
+        <OrderInfoCard :key="detail.id + '-info'" :rows="infoRows" />
+        <view v-if="detail.rewardPoints != null" class="reward">
+          <text>本单获得积分</text>
+          <text class="reward-points">{{ detail.rewardPoints }}</text>
+        </view>
+      </template>
 
-      <view v-else class="empty">正在加载订单…</view>
+      <ContentSkeleton v-else label="正在加载订单详情…" variant="detail" />
     </view>
+
     <template #footer>
       <view v-if="canReorder" class="bottom">
-        <AppActionButton variant="outline" @activate="goMenu">再来一单</AppActionButton>
+        <AppActionButton @activate="goMenu">再来一单</AppActionButton>
       </view>
     </template>
   </Layout>
@@ -51,13 +52,15 @@ import AppActionButton from "@/components/app/AppActionButton.vue";
 import { computed, ref, watch } from "vue";
 import { onLoad, onShow, onHide } from "@dcloudio/uni-app";
 import AppNavBar from "@/components/app/AppNavBar.vue";
+import ContentSkeleton from "@/components/app/ContentSkeleton.vue";
 import Layout from "@/layout/layout.vue";
 import OrderDetailGoodsCard from "@/components/orders/OrderDetailGoodsCard.vue";
 import OrderInfoCard from "@/components/orders/OrderInfoCard.vue";
 import { fetchOrderDetail } from "@/services/orders";
 import { customerAuth } from "@/services/auth";
 import { navigateBackOrRedirect, requireCustomerAuth } from "@/services/auth-navigation";
-import type { OrderDetail } from "@/types/order";
+import type { OrderDetail, OrderInfoRow } from "@/types/order";
+import { formatOrderStatus, formatOrderTime } from "@/utils/order-presentation";
 import { miniProgramAuthProvider } from "@/config/platform";
 import type { OrderPickupSubscription } from "@lingdian/contracts";
 import { getPickupSubscription, subscribeToPickup } from "@/services/pickup-notification";
@@ -76,21 +79,19 @@ const statusHint = computed(() => {
 });
 
 const statusTitle = computed(() => {
-  if (!detail.value) return "";
-  const labels: Record<OrderDetail["status"], string> = {
-    pendingPay: detail.value.paymentChannel === "CASH" ? "待线下付款" : "订单待支付",
-    paid: "订单已支付",
-    making: "订单制作中",
-    ready: detail.value.serviceMode === "delivery" ? "订单待配送" : "订单待取餐",
-    finished: "订单已完成",
-    cancelled: "订单已取消",
-    failed: "订单失败",
-    timedOut: "订单已超时",
-    refunding: "订单退款中",
-    refunded: "订单已退款",
-    unknown: "订单状态待刷新",
-  };
-  return labels[detail.value.status];
+  const order = detail.value;
+  if (!order) return "订单详情";
+  if (order.status === "pendingPay" && order.paymentChannel === "CASH") return "待线下付款";
+  return formatOrderStatus(order);
+});
+const pickupCardCode = computed(() => detail.value?.status === "finished" ? undefined : detail.value?.pickupCardCode);
+const infoRows = computed<OrderInfoRow[]>(() => {
+  const order = detail.value;
+  if (!order) return [];
+  if (order.pickupCardCode && !pickupCardCode.value) {
+    return [...order.infoRows, { label: order.pickupCodeLabel, value: order.pickupCardCode }];
+  }
+  return order.infoRows;
 });
 
 const orderId = ref("");
@@ -182,133 +183,107 @@ function goMenu() {
 
 <style scoped>
 .detail-content {
-  padding-top: var(--ld-page-padding, 24rpx);
-  padding-bottom: var(--ld-page-bottom-safe);
+  display: grid;
+  gap: 16rpx;
+  padding: var(--ld-page-padding) var(--ld-page-padding) var(--ld-page-bottom-safe);
 }
 
-.detail-with-action {
-  padding-bottom: 12rpx;
+.status-card {
+  display: grid;
+  justify-items: start;
+  gap: 18rpx;
 }
 
-.status-block {
-  margin: 0 var(--ld-page-padding);
+.status-card,
+.reward {
+  padding: var(--ld-card-padding);
+  border: var(--ld-card-border);
+  border-radius: var(--ld-radius-16);
+  background: var(--ld-mini-surface);
 }
 
-.status-title {
+.pickup-heading {
+  width: 100%;
+  padding-left: 20rpx;
+  border-left: 6rpx solid var(--ld-mini-primary);
+}
+
+.pickup-label,
+.pickup-code,
+.status-hint {
   display: block;
+}
+
+.pickup-label {
   color: var(--ld-mini-text);
-  font-size: var(--ld-font-title-lg, 36rpx);
-  font-weight: 750;
+  font-size: var(--ld-font-md);
+  font-weight: 650;
+}
+
+.pickup-code {
+  margin-top: 4rpx;
+  color: var(--ld-mini-text);
+  font-size: 78rpx;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 2rpx;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.pickup-code-long {
+  font-size: 56rpx;
+  letter-spacing: 0;
+}
+
+.pickup-time {
+  display: grid;
+  gap: 6rpx;
+  color: var(--ld-mini-text-muted);
+  font-size: var(--ld-font-sm);
+}
+
+.time-value {
+  color: var(--ld-mini-text);
+  font-size: var(--ld-font-md);
+  font-weight: 650;
 }
 
 .status-hint {
-  display: block;
-  margin-top: 10rpx;
   color: var(--ld-mini-text-muted);
   font-size: var(--ld-font-base);
   line-height: 1.5;
 }
 
-.pickup-subscription {
-  margin-top: 16rpx;
-}
-
-.pickup-card {
-  --pickup-ink: var(--ld-mini-warning-text);
-  --pickup-chip: #ffe5ad;
-  --pickup-chip-ink: var(--ld-mini-warning-text);
-  padding: 24rpx 28rpx 26rpx;
-  border-radius: var(--ld-radius-16);
-  background: linear-gradient(125deg, #fff6e5, #ffe5b7);
-  color: var(--pickup-ink);
-}
-
-.pickup-ready {
-  --pickup-ink: #ffffff;
-  --pickup-chip: #ffe2a3;
-  --pickup-chip-ink: #662308;
-  background: linear-gradient(125deg, #ab1425, #c91a2c);
-}
-
-.pickup-finished {
-  --pickup-ink: var(--ld-mini-success-text);
-  --pickup-chip: #c1e9d4;
-  --pickup-chip-ink: var(--ld-mini-success-text);
-  background: linear-gradient(125deg, #eff9f3, #d8f1e4);
-}
-
-.pickup-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12rpx;
-}
-
-.pickup-label {
-  font-size: var(--ld-font-md);
-  font-weight: 700;
-}
-
-.pickup-status {
-  padding: 6rpx 14rpx;
-  border-radius: 999rpx;
-  background: var(--pickup-chip);
-  color: var(--pickup-chip-ink);
-  font-size: var(--ld-font-sm);
-  font-weight: 700;
-}
-
-.pickup-code {
-  display: block;
-  margin-top: 14rpx;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 82rpx;
-  font-weight: 800;
-  letter-spacing: 3rpx;
-  line-height: 1.2;
-  text-align: center;
-  overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
-}
-
-.pickup-code-long {
-  font-size: 54rpx;
-  letter-spacing: 0;
-}
-
-.pickup-hint {
-  display: block;
-  margin-top: 12rpx;
-  font-size: var(--ld-font-base);
-  line-height: 1.4;
-  text-align: center;
-}
-
 .reward {
-  display: inline-flex;
-  margin-top: 14rpx;
-  padding: 8rpx 16rpx;
-  border-radius: 999rpx;
-  background: var(--ld-mini-primary);
-  color: #ffffff;
-  font-size: var(--ld-font-sm, 24rpx);
-  font-weight: 800;
+  display: flex;
+  justify-content: space-between;
+  gap: 16rpx;
+  color: var(--ld-mini-text);
+  font-size: var(--ld-font-base);
+}
+
+.reward-points {
+  color: var(--ld-mini-primary-pressed);
+  font-weight: 750;
 }
 
 .empty {
   display: grid;
-  place-items: center;
   min-height: 320rpx;
+  align-content: center;
+  justify-items: center;
+  gap: 16rpx;
   color: var(--ld-mini-text-muted);
-  font-size: var(--ld-font-md, 28rpx);
+  text-align: center;
+  font-size: var(--ld-font-md);
 }
 
 .bottom {
   display: flex;
   justify-content: flex-end;
-  padding: 14rpx var(--ld-page-padding, 24rpx) calc(14rpx + env(safe-area-inset-bottom));
-  background: #ffffff;
+  padding: 14rpx var(--ld-page-padding) calc(14rpx + env(safe-area-inset-bottom));
   border-top: var(--ld-card-border);
+  background: var(--ld-mini-surface);
 }
 </style>

@@ -131,6 +131,25 @@
     @apply border-border outline-ring/50;
   }
 
+  @media (any-hover: hover) {
+    :where(
+      a[href], button, summary, select,
+      input:is([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"]),
+      [role="button"], [role="link"], [role="tab"], [role="option"], [role="menuitem"],
+      [role="switch"], [role="checkbox"], [role="radio"]
+    ):not(:disabled, [aria-disabled="true"], [data-disabled], [data-unavailable]) {
+      cursor: pointer;
+    }
+
+    input[type="file"]:enabled::file-selector-button {
+      cursor: pointer;
+    }
+
+    label:has(> :is([role="switch"], [role="checkbox"], [role="radio"], input[type="checkbox"], input[type="radio"]):not(:disabled, [aria-disabled="true"], [data-disabled])) {
+      cursor: pointer;
+    }
+  }
+
   html,
   body,
   #app {
@@ -139,5 +158,30 @@
 
   body {
     @apply bg-background text-foreground font-sans antialiased;
+  }
+}
+
+@layer utilities {
+  .console-action-card {
+    position: relative;
+    transition: border-color 150ms, background-color 150ms;
+  }
+
+  .console-action-card .console-card-trigger:not(:disabled, [aria-disabled="true"])::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  @media (hover: hover) {
+    .console-action-card:has(.console-card-trigger:hover:not(:disabled, [aria-disabled="true"])) {
+      border-color: color-mix(in oklab, var(--primary) 45%, var(--border));
+      background-color: color-mix(in oklab, var(--accent) 30%, var(--card));
+    }
+  }
+
+  .console-action-card:has(.console-card-trigger:focus-visible) {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
   }
 }

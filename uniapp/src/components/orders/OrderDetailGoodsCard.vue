@@ -1,150 +1,204 @@
 <template>
   <view class="card">
-    <view class="store-row">
-      <text class="store">{{ detail.storeName }}</text>
-    </view>
-
-    <view v-for="item in detail.items" :key="item.id" class="item" :class="{ 'with-image': item.imageUrl }">
-      <image v-if="item.imageUrl" class="image" :src="item.imageUrl" mode="aspectFit" />
-      <view class="info">
-        <text class="name">{{ item.name }}</text>
-        <text v-if="item.tag" class="tag">{{ item.tag }}</text>
-        <text v-for="spec in item.specs" :key="spec" class="spec">{{ spec }}</text>
-      </view>
-      <view class="amount">
-        <text class="qty">{{ item.quantity }}份</text>
-        <text class="price">¥{{ formatAmount(item.subtotal) }}</text>
+    <view class="store">
+      <AppIcon name="location" :size="32" tone="primary" />
+      <view class="store-info">
+        <text class="store-name">{{ detail.storeName }}</text>
+        <text v-if="detail.storeAddress" class="store-address">{{ detail.storeAddress }}</text>
       </view>
     </view>
 
-    <view class="divider" />
-    <view v-if="detail.discountAmount > 0 || formatAmount(detail.goodsAmount) !== formatAmount(detail.totalAmount)" class="amount-row">
-      <text>商品总价</text><text>¥{{ formatAmount(detail.goodsAmount) }}</text>
+    <view class="goods">
+      <view class="section-heading">
+        <text class="section-title">商品明细</text>
+        <text class="secondary">共 {{ detail.itemCount }} 件</text>
+      </view>
+      <view v-for="item in visibleItems" :key="item.id" class="item">
+        <image v-if="item.imageUrl" class="image" :src="item.imageUrl" mode="aspectFit" />
+        <view class="item-info">
+          <view class="item-heading">
+            <text class="name">{{ item.name }}</text>
+            <text class="price">¥{{ formatAmount(item.subtotal) }}</text>
+          </view>
+          <text class="secondary item-line">×{{ item.quantity }}</text>
+          <text v-if="item.tag" class="secondary item-line">{{ item.tag }}</text>
+          <text v-for="(spec, index) in item.specs" :key="index" class="secondary item-line">{{ spec }}</text>
+        </view>
+      </view>
+      <view v-if="detail.items.length > previewLimit" class="goods-action">
+        <AppActionButton variant="outline" size="small" :aria-expanded="showAll" @activate="showAll = !showAll">
+          {{ showAll ? "收起商品" : `展开其余 ${detail.items.length - previewLimit} 项商品` }}
+        </AppActionButton>
+      </view>
     </view>
-    <view v-if="detail.discountAmount > 0" class="amount-row"><text>{{ detail.discountTitle }}</text><text>- ¥{{ formatAmount(detail.discountAmount) }}</text></view>
-    <view class="total-row"><text>共{{ detail.itemCount }}件 · 合计</text><text class="total-price">¥{{ formatAmount(detail.totalAmount) }}</text></view>
+
+    <view class="payment">
+      <view class="section-heading">
+        <text class="section-title">{{ totalLabel }}</text>
+        <text class="total-price">¥{{ formatAmount(detail.totalAmount) }}</text>
+      </view>
+      <view v-if="detail.items.length || detail.paymentRequired" class="breakdown">
+        <view v-if="detail.items.length" class="amount-row">
+          <text>商品金额</text>
+          <text>¥{{ formatAmount(detail.goodsAmount) }}</text>
+        </view>
+        <view v-if="detail.discountAmount > 0" class="amount-row">
+          <text>{{ detail.discountTitle }}</text>
+          <text class="discount">−¥{{ formatAmount(detail.discountAmount) }}</text>
+        </view>
+        <view v-if="detail.paymentRequired" class="amount-row">
+          <text>支付方式</text>
+          <text>{{ detail.paymentMethod }}</text>
+        </view>
+      </view>
+    </view>
   </view>
 </template>
 
 <script setup lang="ts">
-import { formatAmount } from "@/utils/money";
+import { computed, ref } from "vue";
+import AppActionButton from "@/components/app/AppActionButton.vue";
+import AppIcon from "@/components/app/AppIcon.vue";
 import type { OrderDetail } from "@/types/order";
+import { formatAmount } from "@/utils/money";
 
-defineProps<{
-  detail: OrderDetail;
-}>();
-
+const props = defineProps<{ detail: OrderDetail }>();
+const previewLimit = 3;
+const showAll = ref(false);
+const visibleItems = computed(() => showAll.value ? props.detail.items : props.detail.items.slice(0, previewLimit));
+const totalLabel = computed(() => {
+  const { paidAt, paymentRequired, status } = props.detail;
+  if (!paymentRequired) return "合计";
+  if (status === "pendingPay") return "应付";
+  if (paidAt && ["paid", "making", "ready", "finished"].includes(status)) return "实付";
+  return "订单金额";
+});
 </script>
 
 <style scoped>
 .card {
-  margin: var(--ld-page-padding, 24rpx);
-  padding: var(--ld-card-padding, 24rpx);
-  border-radius: var(--ld-radius-16, 16px);
-  background: #ffffff;
+  padding: var(--ld-card-padding);
+  border: var(--ld-card-border);
+  border-radius: var(--ld-radius-16);
+  background: var(--ld-mini-surface);
 }
 
-.store-row,
-.amount-row,
-.total-row {
+.store,
+.section-heading,
+.item,
+.item-heading,
+.amount-row {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  gap: 16rpx;
 }
 
 .store {
+  align-items: flex-start;
+}
+
+.store-info,
+.item-info {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.store-name,
+.store-address,
+.item-line {
+  display: block;
+}
+
+.store-name,
+.section-title,
+.name {
   color: var(--ld-mini-text);
-  font-size: var(--ld-font-title, 32rpx);
+  font-size: var(--ld-font-md);
   font-weight: 750;
+}
+
+.store-address {
+  margin-top: 8rpx;
+}
+
+.store-address,
+.secondary {
+  color: var(--ld-mini-text-muted);
+  font-size: var(--ld-font-sm);
+}
+
+.goods,
+.payment {
+  margin-top: 24rpx;
+  padding-top: 24rpx;
+  border-top: var(--ld-card-border);
+}
+
+.section-heading,
+.item-heading,
+.amount-row {
+  align-items: baseline;
+  justify-content: space-between;
 }
 
 .item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--ld-card-gap, 20rpx);
-  padding: 24rpx 0 10rpx;
-}
-
-.with-image {
-  grid-template-columns: 104rpx minmax(0, 1fr) auto;
+  align-items: flex-start;
+  margin-top: 22rpx;
 }
 
 .image {
+  flex: none;
   width: 104rpx;
   height: 80rpx;
-  border-radius: var(--ld-radius-8, 8px);
-  background: #ffffff;
-}
-
-.name,
-.tag,
-.spec {
-  display: block;
+  border-radius: var(--ld-radius-8);
 }
 
 .name {
-  color: var(--ld-mini-text);
-  font-size: var(--ld-font-md, 28rpx);
-  font-weight: 800;
+  min-width: 0;
+  font-size: var(--ld-font-base);
+  font-weight: 650;
 }
 
-.tag {
-  margin-top: 12rpx;
-  color: var(--ld-mini-primary);
-  font-size: var(--ld-font-sm, 24rpx);
+.item-line {
+  margin-top: 6rpx;
+  line-height: 1.4;
 }
 
-.spec {
-  margin-top: 8rpx;
-  color: var(--ld-mini-text-muted);
-  font-size: var(--ld-font-sm, 24rpx);
-}
-
-.amount {
-  text-align: right;
-}
-
-.qty {
-  display: block;
-  color: var(--ld-mini-text-muted);
-  font-size: var(--ld-font-sm, 24rpx);
+.price,
+.total-price {
+  flex: none;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
 }
 
 .price {
-  display: block;
-  margin-top: 8rpx;
   color: var(--ld-mini-text);
-  font-size: var(--ld-font-md);
-  font-weight: 700;
-  white-space: nowrap;
+  font-size: var(--ld-font-base);
 }
 
-.divider {
-  height: 1rpx;
-  margin: 18rpx 0;
-  background: #eeeeee;
-}
-
-.amount-row {
-  min-height: 54rpx;
-  color: var(--ld-mini-text);
-  font-size: var(--ld-font-base, 26rpx);
-  font-weight: 800;
-}
-
-.total-row {
-  justify-content: flex-end;
-  gap: 12rpx;
-  min-height: 68rpx;
-  color: var(--ld-mini-text-muted);
-  font-size: var(--ld-font-sm, 24rpx);
+.total-price,
+.discount {
+  color: var(--ld-mini-primary-pressed);
 }
 
 .total-price {
-  color: var(--ld-mini-primary-pressed);
-  font-size: var(--ld-font-price, 36rpx);
-  font-weight: 750;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  font-size: var(--ld-font-price-lg);
+}
+
+.goods-action {
+  display: flex;
+  justify-content: center;
+  margin-top: 20rpx;
+}
+
+.breakdown {
+  display: grid;
+  gap: 12rpx;
+  margin-top: 16rpx;
+  padding: 16rpx;
+  border-radius: var(--ld-radius-8);
+  background: var(--ld-mini-bg);
+  color: var(--ld-mini-text-muted);
+  font-size: var(--ld-font-sm);
 }
 </style>

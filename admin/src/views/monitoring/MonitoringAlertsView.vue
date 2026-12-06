@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import type { OperationalAlert, OperationalAlerts } from '@lingdian/contracts'
 import { Alert } from '@lingdian/console-ui/alert'
 import { Badge } from '@lingdian/console-ui/badge'
@@ -90,7 +91,7 @@ function duration(alert: OperationalAlert) {
     </div>
     <PageError v-if="failed && !data?.configured" message="告警暂时无法读取。" @retry="refresh" />
     <Alert v-else-if="failed" role="status">刷新失败，当前显示上次查询结果。</Alert>
-    <p v-if="!data && loading" class="text-sm text-muted-foreground" role="status">正在读取告警…</p>
+    <ContentSkeleton v-if="!data && loading" label="正在读取告警…" />
     <Card v-if="data?.configured === false && !failed" class="gap-3 p-5">
       <p class="text-sm">独立观测服务尚未接入。</p>
     </Card>

@@ -1,22 +1,25 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import { readMerchantViewData } from '@/lib/merchant-view-data'
 import DataActionButton from '@/components/DataActionButton.vue'
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import type { IntegrationCapabilityContract, IntegrationProvider } from '@lingdian/contracts'
-import { Badge } from '@lingdian/console-ui/badge'
 import { Button } from '@lingdian/console-ui/button'
 import { Card } from '@lingdian/console-ui/card'
-import { Switch } from '@lingdian/console-ui/switch'
 import { merchantStore } from '@/auth/merchant-store'
 import { listStoreIntegrations, setStoreIntegrationEnabled } from '@/services/integrations'
 import { loadSingleStoreCapabilities, assertCapabilitiesForStore } from './settings-state'
 import { useSettingsLocale, type SettingsKey } from './messages'
+import ReceiptPrinterDialog from './ReceiptPrinterDialog.vue'
+import { usePrinterLocale } from '@/local-printer/messages'
+import IntegrationConnection from './IntegrationConnection.vue'
 import StoreBrandingCard from './StoreBrandingCard.vue'
 import { openNicknameDialogKey } from '@/components/account/nickname-dialog'
 const openNickname = inject(openNicknameDialogKey)
 const router = useRouter()
 const route = useRoute()
+const pt = usePrinterLocale()
 const { t, locale } = useSettingsLocale(),
   stores = computed(() => merchantStore.stores.value.filter((store) => store.id === merchantStore.selectedId.value)),
   store = computed(() => (stores.value.length === 1 ? stores.value[0] : undefined)),
@@ -67,8 +70,7 @@ async function toggle(item: IntegrationCapabilityContract) {
     if (disposed || id !== merchantStore.selectedId.value) return
     assertCapabilitiesForStore([updated], id)
     if (updated.provider !== item.provider) throw Error('settings.storeMismatch')
-    capabilities.value = capabilities.value.map((row) => (row.provider === updated.provider ? updated : row))
-    notice.value = true
+    updateCapability(updated)
   } catch (e) {
     if (!disposed)
       error.value = e instanceof Error && e.message === 'settings.storeMismatch' ? 'storeMismatch' : 'saveFailed'
@@ -76,12 +78,10 @@ async function toggle(item: IntegrationCapabilityContract) {
     changing.value = undefined
   }
 }
-function reason(item: IntegrationCapabilityContract): SettingsKey {
-  return item.reason_code === 'DEPLOYMENT_DISABLED'
-    ? 'deploymentDisabled'
-    : item.reason_code === 'NOT_CONFIGURED'
-      ? 'notConfigured'
-      : 'unavailable'
+function updateCapability(updated: IntegrationCapabilityContract) {
+  if (disposed || updated.store_id !== store.value?.id) return
+  capabilities.value = capabilities.value.map(row => row.provider === updated.provider ? updated : row)
+  notice.value = true
 }
 onBeforeUnmount(() => {
   disposed = true
@@ -113,26 +113,21 @@ onBeforeUnmount(() => {
         <DataActionButton action="refresh" :label="t('refresh')" v-if="!changing" class="mt-3" @click="load()" />
       </div>
       <p v-if="!store" role="status" class="text-sm text-muted-foreground">{{ t('noStore') }}</p>
-      <p v-else-if="loading" role="status" class="py-5 text-center text-sm text-muted-foreground">{{ t('loading') }}</p>
+      <ContentSkeleton v-else-if="loading" :label="t('loading')" layout="cards" :count="2" />
       <div v-else-if="!error || error === 'saveFailed'" class="grid min-w-0 gap-3 lg:grid-cols-2">
         <p v-if="!capabilities.length" class="text-sm text-muted-foreground">{{ t('empty') }}</p>
-        <Card v-for="item in capabilities" :key="item.provider" class="min-w-0 gap-3 p-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
+        <Card v-for="item in capabilities" :key="item.store_id + item.provider" class="min-w-0 gap-3 p-4"
+          :class="{ 'console-action-card': item.provider === 'RECEIPT_PRINTER' || (item.can_configure && !item.available && !changing) }">
+          <template v-if="item.provider === 'RECEIPT_PRINTER'">
             <h3 class="font-medium">{{ t(item.provider) }}</h3>
-            <div class="flex flex-wrap items-center gap-3">
-              <Badge :variant="changing === item.provider ? 'info' : item.available && item.enabled ? 'success' : 'secondary'">
-                {{ t(changing === item.provider ? 'saving' : !item.available ? 'notAvailable' : item.enabled ? 'enabled' : 'disabled') }}
-              </Badge>
-              <Switch
-                v-if="item.available"
-                :model-value="item.enabled"
-                :aria-label="t(item.provider)"
-                :disabled="!!changing"
-                @update:model-value="toggle(item)"
-              />
-            </div>
-          </div>
-          <p v-if="!item.available" class="text-sm text-muted-foreground">{{ t(reason(item)) }}</p>
+            <ReceiptPrinterDialog :store-id="store.id" :store-name="store.name">
+              <p v-if="error" role="alert" class="mb-3 text-sm text-destructive">{{ t(error) }}</p>
+              <IntegrationConnection :item="item" :store-name="store.name" :title="pt('gateway')" :changing="changing"
+                @toggle="toggle" @connected="updateCapability" />
+            </ReceiptPrinterDialog>
+          </template>
+          <IntegrationConnection v-else :item="item" :store-name="store.name" :title="t(item.provider)" :changing="changing"
+            @toggle="toggle" @connected="updateCapability" />
         </Card>
       </div>
     </Card>

@@ -4,10 +4,11 @@
       <AppNavBar title="提交订单" show-back @back="goBack" />
     </template>
     <view class="checkout-content-inner">
-      <view v-if="storeError || !store" class="store-state">
-        <text>{{ storeError || "正在加载门店信息…" }}</text>
-        <AppActionButton v-if="storeError" size="small" variant="outline" @activate="refreshCheckout">重试</AppActionButton>
+      <view v-if="storeError" class="store-state" role="alert">
+        <text>{{ storeError }}</text>
+        <AppActionButton size="small" variant="outline" @activate="refreshCheckout">重试</AppActionButton>
       </view>
+      <ContentSkeleton v-else-if="!store" label="正在加载门店信息…" :count="1" />
       <CheckoutStoreCard
         v-else
         :store="store"
@@ -15,10 +16,11 @@
         :service-mode="serviceMode"
         @select-mode="selectMode"
       />
-      <view v-if="serviceMode === 'delivery' && (addressesLoading || addressError)" class="store-state" role="status">
-        <text>{{ addressError || "正在加载收货地址…" }}</text>
-        <AppActionButton v-if="addressError" size="small" variant="outline" @activate="loadAddresses">重试</AppActionButton>
+      <view v-if="serviceMode === 'delivery' && addressError" class="store-state" role="alert">
+        <text>{{ addressError }}</text>
+        <AppActionButton size="small" variant="outline" @activate="loadAddresses">重试</AppActionButton>
       </view>
+      <ContentSkeleton v-else-if="serviceMode === 'delivery' && addressesLoading" label="正在加载收货地址…" :count="1" />
       <CheckoutAddressCard v-else-if="serviceMode === 'delivery'" :address="selectedAddress" @manage="manageAddresses" />
       <CheckoutProductCard :items="checkoutModel.items" :disabled="submitting" @quantity="updateQuantity" />
       <view v-if="cartIssues.length" class="payment-note" role="alert">
@@ -55,6 +57,7 @@ import { computed, ref, watch } from "vue";
 import { onLoad, onShow } from "@dcloudio/uni-app";
 import AppActionButton from "@/components/app/AppActionButton.vue";
 import AppNavBar from "@/components/app/AppNavBar.vue";
+import ContentSkeleton from "@/components/app/ContentSkeleton.vue";
 import Layout from "@/layout/layout.vue";
 import CheckoutProductCard from "@/components/checkout/CheckoutProductCard.vue";
 import CheckoutStoreCard from "@/components/checkout/CheckoutStoreCard.vue";

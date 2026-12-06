@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import { BRANDING_IMAGE_MAX_BYTES, BRANDING_IMAGE_TYPES } from '@lingdian/contracts'
 import { BrandingImageField } from '@lingdian/console-ui/branding'
 import { Button } from '@lingdian/console-ui/button'
@@ -98,7 +99,7 @@ async function save(event?: SubmitEvent) {
       <p class="text-sm text-destructive" role="alert">{{ text.loadFailed }}</p>
       <DataActionButton action="refresh" class="mt-2" :label="text.retry" @click="loadStoreBranding(storeId)" />
     </div>
-    <p v-else-if="!selectedStoreBranding" class="text-sm text-muted-foreground" role="status">{{ text.loading }}</p>
+    <ContentSkeleton v-else-if="!selectedStoreBranding" :label="text.loading" layout="form" :count="2" class="max-w-xl" />
     <form v-else :aria-busy="saving" class="grid min-w-0 max-w-xl gap-3" @submit.prevent="save">
       <BrandingImageField id="store-brand-icon" :label="text.icon" :model-value="draft"
         :current-url="iconUrl" :fallback-url="inheritedIconUrl" :accept="BRANDING_IMAGE_TYPES" :max-bytes="BRANDING_IMAGE_MAX_BYTES"

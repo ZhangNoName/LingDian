@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { type PropsWithChildren, type ReactNode } from 'react';
+import { useEffect, useRef, type PropsWithChildren, type ReactNode } from 'react';
 import {
-  ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, type TextInputProps,
+  AccessibilityInfo, ActivityIndicator, Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, type TextInputProps,
   View, type StyleProp, type ViewStyle, useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -122,10 +122,76 @@ export function Empty({ title, detail, icon = 'file-tray-outline', action, onAct
   </View>;
 }
 
-export function Loading({ label = '加载中…' }: { label?: string }) {
-  return <View style={styles.loading} accessibilityLabel={label}>
-    <ActivityIndicator color={colors.primary} />
-    <Text style={styles.rowDetail}>{label}</Text>
+export type SkeletonLayout = 'list' | 'detail' | 'form' | 'metrics' | 'menu' | 'profile';
+
+function Placeholder({ width = '100%', height = 12, round = false }: {
+  width?: ViewStyle['width']; height?: number; round?: boolean;
+}) {
+  return <View style={[styles.placeholder, { width, height }, round && styles.roundPlaceholder]} />;
+}
+
+export function ScreenSkeleton({ label = '加载中…', variant = 'list', count = 3, inset = false }: {
+  label?: string; variant?: SkeletonLayout; count?: number; inset?: boolean;
+}) {
+  const opacity = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    let active = true;
+    let changed = false;
+    const timing = { duration: 850, useNativeDriver: Platform.OS !== 'web', isInteraction: false };
+    const pulse = Animated.loop(Animated.sequence([
+      Animated.timing(opacity, { ...timing, toValue: 0.56 }),
+      Animated.timing(opacity, { ...timing, toValue: 1 }),
+    ]));
+    function update(reduceMotion: boolean) {
+      if (reduceMotion) {
+        pulse.stop();
+        opacity.setValue(1);
+      } else {
+        pulse.start();
+      }
+    }
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', (reduceMotion) => {
+      changed = true;
+      update(reduceMotion);
+    });
+    void AccessibilityInfo.isReduceMotionEnabled().then((reduceMotion) => {
+      if (active && !changed) update(reduceMotion);
+    }).catch(() => undefined);
+    return () => {
+      active = false;
+      subscription?.remove();
+      pulse.stop();
+    };
+  }, [opacity]);
+
+  return <View style={inset && layout.list} accessible accessibilityRole="progressbar" accessibilityLabel={label} accessibilityState={{ busy: true }}>
+    <Animated.View style={[layout.compact, variant === 'metrics' && styles.skeletonMetrics, { opacity }]}
+      accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
+      {variant === 'profile' && <Panel style={[styles.skeletonCard, layout.horizontal]}>
+        <Placeholder width={60} height={60} round />
+        <View style={[layout.flex, layout.compact]}><Placeholder width="55%" height={18} /><Placeholder width="35%" /></View>
+      </Panel>}
+      {Array.from({ length: count }, (_, index) => {
+        if (variant === 'form') return <View key={index} style={layout.compact}>
+          <Placeholder width="29%" /><Placeholder height={46} />
+        </View>;
+        if (variant === 'metrics') return <Panel key={index} style={[styles.skeletonCard, styles.skeletonMetric]}>
+          <Placeholder width="60%" /><Placeholder width="42%" height={26} />
+        </Panel>;
+        if (variant === 'detail') return <Panel key={index} style={styles.skeletonCard}>
+          <Placeholder width="42%" height={16} /><Placeholder width="83%" /><Placeholder width="60%" />
+        </Panel>;
+        return <Panel key={index} style={[styles.skeletonCard, layout.horizontal, styles.skeletonRow]}>
+          <Placeholder width={variant === 'menu' ? 64 : 38} height={variant === 'menu' ? 64 : 38} />
+          <View style={[layout.compact, layout.flex]}>
+            <Placeholder width={index % 2 ? '58%' : '74%'} height={15} />
+            <Placeholder width="48%" />
+          </View>
+          <Placeholder width={45} height={18} />
+        </Panel>;
+      })}
+    </Animated.View>
   </View>;
 }
 
@@ -219,7 +285,12 @@ const styles = StyleSheet.create({
   emptyIcon: { width: 54, height: 54, borderRadius: 18, backgroundColor: colors.lavender, alignItems: 'center', justifyContent: 'center' },
   emptyTitle: { color: colors.ink, fontSize: 17, fontWeight: '700', textAlign: 'center' },
   emptyDetail: { color: colors.muted, fontSize: 13, textAlign: 'center', lineHeight: 19 },
-  loading: { minHeight: 150, justifyContent: 'center', alignItems: 'center', gap: 10 },
+  placeholder: { backgroundColor: colors.line, borderRadius: 6 },
+  roundPlaceholder: { borderRadius: 999 },
+  skeletonCard: { padding: 12, gap: 8 },
+  skeletonRow: { minHeight: 68 },
+  skeletonMetrics: { flexDirection: 'row', flexWrap: 'wrap' },
+  skeletonMetric: { flexGrow: 1, flexBasis: '45%' },
   error: { color: colors.danger, backgroundColor: colors.dangerBg, fontSize: 13, lineHeight: 20, padding: 11, borderRadius: 10 },
   page: { flex: 1 },
   content: { gap: 18, padding: 18, paddingBottom: 28, width: '100%', alignSelf: 'center' },

@@ -3,6 +3,7 @@ import DataActionButton from '@/components/DataActionButton.vue'
 import { computed, onBeforeUnmount, ref, useId } from 'vue'
 import type { InventoryItemContract } from '@lingdian/contracts'
 import { Button } from '@lingdian/console-ui/button'
+import { Skeleton } from '@lingdian/console-ui/skeleton'
 import { Input } from '@lingdian/console-ui/input'
 import { Textarea } from '@lingdian/console-ui/textarea'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@lingdian/console-ui/dialog'
@@ -100,7 +101,7 @@ onBeforeUnmount(() => {
 <template>
   <Dialog open @update:open="close"
     ><DialogContent
-      class="max-h-[90dvh] max-w-lg grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
+      class="h-[32rem] max-h-[90dvh] max-w-lg grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
       :close-label="t('cancel')"
       :close-disabled="saving"
       @escape-key-down="saving && $event.preventDefault()"
@@ -114,7 +115,10 @@ onBeforeUnmount(() => {
         <p class="break-words text-sm">
           <span class="text-muted-foreground">{{ t('current') }}: </span>{{ current.name }}
         </p>
-        <p v-if="reading" role="status" class="text-xs text-muted-foreground">{{ t('reading') }}</p>
+        <div v-if="reading" role="status">
+          <span class="sr-only">{{ t('reading') }}</span>
+          <Skeleton class="h-3 w-32" />
+        </div>
         <p v-if="readDone" role="status" class="text-xs text-muted-foreground">{{ t('reloaded') }}</p>
         <form :id="formId" class="grid gap-4" @submit.prevent="save">
           <fieldset :disabled="busy" class="grid min-w-0 gap-4">

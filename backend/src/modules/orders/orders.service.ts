@@ -35,6 +35,7 @@ import {
 } from './order-policy';
 import { mapOrderDetail, ORDER_DETAIL_INCLUDE, type OrderDetailRecord } from './order-presenter';
 import { OrdersQueryService, type OrderScope } from './orders-query.service';
+import { LocalPrintersService } from '../local-printers/local-printers.service';
 import { OrderPickupNotificationService } from './order-pickup-notification.service';
 
 const NOOP_INTEGRATION_OUTBOX = {
@@ -62,6 +63,7 @@ export class OrdersService {
     private readonly stock: OrderStockService,
     private readonly integrationOutbox: IntegrationOutboxService = NOOP_INTEGRATION_OUTBOX as IntegrationOutboxService,
     @Optional() private readonly pickupNotifications?: OrderPickupNotificationService,
+    private readonly localPrinters?: LocalPrintersService,
   ) {}
 
   async createOrder(
@@ -334,6 +336,7 @@ export class OrdersService {
         }
       }
       await this.integrationOutbox.enqueueOrderCreated(tx, order);
+      await this.localPrinters?.enqueueOrder(tx, order);
 
       return mapOrderDetail(order);
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }).catch(async (error: unknown) => {

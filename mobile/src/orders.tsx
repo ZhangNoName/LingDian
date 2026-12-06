@@ -9,7 +9,7 @@ import { localTime, money, type DateRange } from './format';
 import { ordersPath, orderTypeText, statusText } from './order-presentation';
 import type { OrderListSelection } from './routes';
 import { DateFields, dateInChina, Options, period } from './operations';
-import { Badge, Button, Chip, ChipRow, colors, Empty, ErrorLine, Field, Icon, layout, ListRow, Loading, Page, Panel, Section, Sheet } from './ui';
+import { Badge, Button, Chip, ChipRow, colors, Empty, ErrorLine, Field, Icon, layout, ListRow, ScreenSkeleton, Page, Panel, Section, Sheet } from './ui';
 
 const actionText: Partial<Record<OrderStatus, string>> = {
   PAID: '确认已线下收款', PREPARING: '开始制作', READY: '确认已备餐', COMPLETED: '完成订单',
@@ -122,7 +122,7 @@ export function Orders({ initial }: { initial?: OrderListSelection }) {
       {!customer && <Button label={summaryVisible ? '收起订单汇总' : '查看订单汇总'} icon="stats-chart-outline" variant="plain"
         onPress={() => setShowSummary(!showSummary)} />}
       {summaryVisible && <View style={layout.compact}>
-        {summary.data ? <OrdersSummary totals={summary.data} /> : summary.isPending && <Loading label="正在汇总订单…" />}
+        {summary.data ? <OrdersSummary totals={summary.data} /> : summary.isPending && <ScreenSkeleton label="正在汇总订单…" variant="metrics" count={4} />}
         {summary.isError && <>
           <ErrorLine message={summary.data ? '订单汇总刷新失败，正在显示上次的数据。' : '订单汇总暂时无法加载。'} />
           <Button label="重试订单汇总" variant="secondary" busy={summary.isFetching} onPress={() => void summary.refetch()} />
@@ -155,10 +155,10 @@ export function Orders({ initial }: { initial?: OrderListSelection }) {
         </View>}
       </Panel>;
     }}
-    ListEmptyComponent={query.isPending ? <Loading /> : query.isError
+    ListEmptyComponent={query.isPending ? <ScreenSkeleton /> : query.isError
       ? <Empty title="无法加载订单" detail={humanError(query.error)} action="重试" onAction={() => void query.refetch()} />
       : <Empty title={status || keyword || orderType || orderSource || paymentChannel || storeFilter || dates ? '没有符合条件的订单' : '还没有订单'} icon="receipt-outline" />}
-    ListFooterComponent={query.isFetchingNextPage ? <Loading label="加载更多…" /> : query.isFetchNextPageError
+    ListFooterComponent={query.isFetchingNextPage ? <ScreenSkeleton label="加载更多…" count={1} /> : query.isFetchNextPageError
       ? <Button label="重新加载更多" variant="secondary" onPress={() => void query.fetchNextPage()} /> : null}
   />
   {workspace === 'merchant' && <OrderActionSheet action={confirmation} close={() => setConfirmation(undefined)} />}
@@ -187,7 +187,7 @@ function OrderStoreFilter({ value, onChange }: { value?: StoreOption; onChange: 
         keyboardShouldPersistTaps="handled" initialNumToRender={8}
         renderItem={({ item }) => <ListRow title={item.name} icon={value?.id === item.id ? 'checkmark-circle' : 'storefront-outline'}
           onPress={() => choose(item)} />}
-        ListEmptyComponent={stores.isPending ? <Loading label="正在加载门店…" /> : stores.isError
+        ListEmptyComponent={stores.isPending ? <ScreenSkeleton label="正在加载门店…" count={2} /> : stores.isError
           ? <Empty title="门店暂时无法加载" action="重试" onAction={() => void stores.refetch()} />
           : <Empty title="没有符合条件的门店" />} />
     </Sheet>
@@ -214,7 +214,7 @@ export function Order({ id }: { id: string }) {
   const query = useData<OrderDetailContract>(path);
   const [confirmation, setConfirmation] = useState<OrderAction>();
   const record = query.data;
-  if (query.isPending) return <Loading />;
+  if (query.isPending) return <ScreenSkeleton inset variant="detail" />;
   if (!record) return <Empty title="订单暂时无法查看" detail={humanError(query.error)} action="重试" onAction={() => void query.refetch()} />;
   const customer = workspace === 'user';
   const pickup = record.pickup_code && pickupStatuses.has(record.status);
@@ -349,7 +349,7 @@ function MerchantPayment({ orderId, orderPath }: { orderId: string; orderPath: s
       ? <PaymentCode value={payment.data.code_url} />
       : payment.data?.state === 'AVAILABLE' || payment.data?.state === 'EXPIRED'
         ? <Button label={attempted || payment.data.state === 'EXPIRED' ? '重新生成收款码' : '生成收款码'} busy={create.isPending} onPress={() => create.mutate()} />
-        : payment.isPending ? <Loading /> : <Text style={layout.muted}>当前收款单正在核验。</Text>}
+        : payment.isPending ? <ScreenSkeleton variant="detail" count={1} /> : <Text style={layout.muted}>当前收款单正在核验。</Text>}
     <ErrorLine message={create.error ? humanError(create.error) : payment.error ? humanError(payment.error) : undefined} />
   </Section>;
 }

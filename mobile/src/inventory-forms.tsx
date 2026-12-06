@@ -76,7 +76,7 @@ function NewMaterial() {
 function ExistingMaterialForm({ id, action }: { id: string; action: MaterialAction }) {
   const { inventory } = useMerchantPaths();
   const query = useData<InventoryItemContract>(`${inventory}/items/${encodeURIComponent(id)}`);
-  if (!query.data) return <DataState pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
+  if (!query.data) return <DataState variant="form" pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
   return <MaterialFields item={query.data} action={action} />;
 }
 
@@ -117,7 +117,7 @@ function ExistingAlert({ id }: { id: string }) {
   const { inventory } = useMerchantPaths();
   const path = `${inventory}/alerts/${encodeURIComponent(id)}`;
   const query = useData<InventoryAlertRecord>(path);
-  if (!query.data) return <DataState pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
+  if (!query.data) return <DataState variant="form" pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
   return <AlertFields path={path} initial={query.data} />;
 }
 
@@ -136,7 +136,7 @@ function ExistingRecipe({ id }: { id: string }) {
   const { inventory } = useMerchantPaths();
   const path = `${inventory}/recipes/${encodeURIComponent(id)}`;
   const query = useData<InventoryRecipeRecord>(path);
-  if (!query.data) return <DataState pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
+  if (!query.data) return <DataState variant="form" pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
   return <RecipeFields record={query.data} path={path} />;
 }
 
@@ -215,7 +215,7 @@ function ExistingPurchase({ id, action }: { id: string; action: PurchaseAction }
   const { inventory } = useMerchantPaths();
   const path = `${inventory}/purchases/${encodeURIComponent(id)}`;
   const query = useData<PurchaseRecord>(path);
-  if (!query.data) return <DataState pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
+  if (!query.data) return <DataState variant="form" pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
   return <PurchaseFields path={path} item={query.data} action={action} />;
 }
 
@@ -267,7 +267,7 @@ function ExistingStocktake({ id, action }: { id: string; action: StocktakeAction
   const { inventory } = useMerchantPaths();
   const path = `${inventory}/stocktakes/${encodeURIComponent(id)}`;
   const query = useData<StocktakeRecord>(path);
-  if (!query.data) return <DataState pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
+  if (!query.data) return <DataState variant="form" pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
   return <StocktakeFields path={path} item={query.data} action={action} />;
 }
 

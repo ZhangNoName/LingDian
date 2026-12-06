@@ -59,14 +59,14 @@ async function runAction() {
     :class="[details
       ? 'flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3 border border-dashed bg-muted/20 p-3.5'
       : ['image-preview grid aspect-square w-full max-w-68 place-items-center', hasPreview ? 'has-preview' : 'border border-dashed bg-muted/30'],
-      !disabled && 'transition-colors hover:border-primary/60 hover:bg-primary/5',
+      !disabled && 'transition-colors has-[.upload-trigger:hover]:border-primary/60 has-[.upload-trigger:hover]:bg-primary/5',
       dragging && !disabled && 'border-primary bg-primary/10']"
     @dragover.prevent="dragging = !disabled"
     @dragleave="leave"
     @drop.prevent="choose($event.dataTransfer?.files)"
   >
     <Button ref="trigger" :id="id" type="button" variant="ghost"
-      class="absolute inset-0 z-10 h-full w-full cursor-pointer rounded-[inherit] p-0 hover:bg-transparent"
+      class="upload-trigger absolute inset-0 z-10 h-full w-full rounded-[inherit] p-0 hover:bg-transparent"
       :aria-label="src ? replaceLabel : chooseLabel" :title="src ? replaceLabel : chooseLabel"
       :aria-invalid="error ? true : undefined" :aria-describedby="error ? hintId + ' ' + errorId : hintId"
       :disabled="disabled" @click="input?.$el.click()" />

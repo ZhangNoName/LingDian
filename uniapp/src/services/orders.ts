@@ -18,7 +18,7 @@ type ApiChannelFields = {
 type ApiOrderSummary = Omit<OrderSummaryContract, keyof ApiChannelFields> & ApiChannelFields;
 type ApiOrderPage = Omit<OrderPageContract, "items"> & { items: ApiOrderSummary[] };
 type ApiOrder = ApiOrderSummary &
-  Partial<Pick<OrderDetailContract, "items" | "status_logs" | "stock_expires_at">>;
+  Partial<Pick<OrderDetailContract, "items" | "status_logs" | "stock_expires_at" | "paid_at">>;
 
 export const MAX_ORDER_REMARK_LENGTH = 191;
 
@@ -197,7 +197,7 @@ export async function fetchOrders(page = 1, pageSize = 20) {
       createdAt: order.created_at,
       totalAmount: order.payment_required === false ? order.total_amount ?? 0 : order.payable_amount,
       itemCount: order.item_count ?? 0,
-      productThumbs: [],
+      productSummary: (order.item_summary ?? []).map(({ id, name, quantity }) => ({ id, name, quantity })),
     })),
     total: result.total,
     page: result.page,
@@ -234,7 +234,7 @@ export async function fetchOrderDetail(orderId: string) {
     createdAt: order.created_at,
     totalAmount,
     itemCount: items.reduce((sum, item) => sum + item.quantity, 0),
-    productThumbs: [],
+    productSummary: items.map(({ id, product_name: name, quantity }) => ({ id, name, quantity })),
     storeAddress: null,
     goodsAmount,
     discountTitle: discountAmount > 0 ? "优惠" : "暂无优惠",
@@ -242,6 +242,8 @@ export async function fetchOrderDetail(orderId: string) {
     expectedTime,
     servedAt,
     paymentMethod,
+    paymentRequired: order.payment_required !== false,
+    paidAt: order.paid_at ?? null,
     pickupCardCode,
     paymentChannel: order.payment_channel,
     remark: order.remark ?? "无",

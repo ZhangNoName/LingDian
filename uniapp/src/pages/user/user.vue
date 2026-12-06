@@ -4,7 +4,9 @@
       <AppNavBar title="我的" />
     </template>
     <view class="profile-content">
+      <ContentSkeleton v-if="profileLoading && !customerProfile" label="正在加载个人资料…" variant="profile" :count="1" />
       <ProfileHeader
+        v-else
         :presentation="customerPresentation"
         :avatar-url="customerProfile?.avatar_data_url"
         :editable="!!customerProfile && !editing && !loggingOut"
@@ -55,6 +57,7 @@ import { onShow } from "@dcloudio/uni-app";
 import { computed, ref, watch } from "vue";
 import AppIcon from "@/components/app/AppIcon.vue";
 import AppNavBar from "@/components/app/AppNavBar.vue";
+import ContentSkeleton from "@/components/app/ContentSkeleton.vue";
 import ManageGrid from "@/components/profile/ManageGrid.vue";
 import ProfileHeader from "@/components/profile/ProfileHeader.vue";
 import Layout from "@/layout/layout.vue";
@@ -72,6 +75,7 @@ const editError = ref("");
 const loggingOut = ref(false);
 const currentUser = computed(() => customerAuth.getUser());
 const customerProfile = ref<CustomerProfile>();
+const profileLoading = ref(true);
 const customerPresentation = computed(() => buildCustomerPresentation(currentUser.value, customerProfile.value));
 let profileLoad = 0;
 const manageEntries: ManageEntry[] = [
@@ -87,17 +91,22 @@ watch(() => currentUser.value?.userId, () => {
 });
 
 onShow(async () => {
-  if (!(await requireCustomerAuth())) return;
   if (editing.value) return;
   const load = ++profileLoad;
-  const session = customerAuth.getSessionVersion();
+  profileLoading.value = true;
   try {
-    const result = await profile.get();
-    if (load === profileLoad && customerAuth.getSessionVersion() === session) customerProfile.value = result;
-  } catch (error) {
-    if (load === profileLoad && customerAuth.getSessionVersion() === session) {
-      uni.showToast({ title: error instanceof Error ? error.message : "资料加载失败", icon: "none" });
+    if (!(await requireCustomerAuth()) || load !== profileLoad || editing.value) return;
+    const session = customerAuth.getSessionVersion();
+    try {
+      const result = await profile.get();
+      if (load === profileLoad && customerAuth.getSessionVersion() === session) customerProfile.value = result;
+    } catch (error) {
+      if (load === profileLoad && customerAuth.getSessionVersion() === session) {
+        uni.showToast({ title: error instanceof Error ? error.message : "资料加载失败", icon: "none" });
+      }
     }
+  } finally {
+    if (load === profileLoad) profileLoading.value = false;
   }
 });
 

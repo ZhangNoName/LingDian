@@ -4,7 +4,7 @@ import { FlatList, Switch, Text, View } from 'react-native';
 import { ApiError, endpoint, humanError, request, type RequestOptions } from './api';
 import { useApi, useScreenActive, useWorkspace } from './context';
 import { dateInChina, type DateRange } from './format';
-import { Button, Chip, ChipRow, colors, Empty, ErrorLine, Field, layout, ListRow, Loading, Page, Panel, Section, Sheet } from './ui';
+import { Button, Chip, ChipRow, colors, Empty, ErrorLine, Field, layout, ListRow, Page, Panel, ScreenSkeleton, Section, Sheet, type SkeletonLayout } from './ui';
 
 export type PageResult<T> = { items: T[]; total: number; page: number; pageSize?: number; page_size?: number };
 
@@ -45,10 +45,10 @@ export function PagedList<T>({ path, title, filters, searchable, publicRead, con
       <ErrorLine message={query.isRefetchError ? '刷新失败，当前显示上次加载的数据。' : undefined} />
     </View>}
     renderItem={({ item }) => <Panel>{render(item)}</Panel>}
-    ListEmptyComponent={query.isPending ? <Loading /> : query.isError
+    ListEmptyComponent={query.isPending ? <ScreenSkeleton /> : query.isError
       ? <Empty title="暂时无法加载" detail={humanError(query.error)} action="重试" onAction={() => void query.refetch()} />
       : <Empty title="没有符合条件的记录" />}
-    ListFooterComponent={query.isFetchingNextPage ? <Loading label="加载更多…" /> : query.isFetchNextPageError
+    ListFooterComponent={query.isFetchingNextPage ? <ScreenSkeleton label="加载更多…" count={1} /> : query.isFetchNextPageError
       ? <Button label="重新加载更多" variant="secondary" onPress={() => void query.fetchNextPage()} /> : null} />;
 }
 
@@ -136,6 +136,9 @@ export function Save({ title, label = '保存', path, method, build, disabled, i
   </Page>;
 }
 
-export function DataState({ pending, error, reload }: { pending: boolean; error: unknown; reload: () => void }) {
-  return pending ? <Loading /> : <Empty title="暂时无法加载" detail={humanError(error)} action="重试" onAction={reload} />;
+export function DataState({ pending, error, reload, variant, inset = true }: {
+  pending: boolean; error: unknown; reload: () => void; variant?: SkeletonLayout; inset?: boolean;
+}) {
+  return pending ? <ScreenSkeleton inset={inset} variant={variant} count={variant === 'metrics' ? 4 : 3} />
+    : <Empty title="暂时无法加载" detail={humanError(error)} action="重试" onAction={reload} />;
 }

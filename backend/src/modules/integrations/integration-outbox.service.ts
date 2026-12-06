@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import type { IntegrationProvider, OrderCreatedIntegrationEvent } from '@lingdian/contracts';
+import type { OrderCreatedIntegrationEvent } from '@lingdian/contracts';
 import { Prisma, type IntegrationOutbox, type OrderSource } from '@lingdian/db';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -57,7 +57,7 @@ export class IntegrationOutboxService implements OnApplicationBootstrap, OnModul
   ) {}
 
   onApplicationBootstrap(): void {
-    if (this.catalog.enabledDeploymentProviders().length === 0) return;
+    if (this.catalog.enabledRoutes().length === 0) return;
     this.timer = setInterval(() => this.triggerFlush(), POLL_INTERVAL_MS);
     this.timer.unref?.();
     this.triggerFlush();
@@ -70,10 +70,10 @@ export class IntegrationOutboxService implements OnApplicationBootstrap, OnModul
   /** Writes integration work in the same transaction as the order. */
   async enqueueOrderCreated(tx: Prisma.TransactionClient, order: CreatedOrder): Promise<void> {
     const storeId = this.stores.resolveRequestedStoreId(order.storeId);
-    const deploymentProviders = this.catalog.enabledDeploymentProviders();
-    if (deploymentProviders.length === 0) return;
+    const routes = this.catalog.enabledRoutes();
+    if (routes.length === 0) return;
     const enabled = await tx.storeIntegration.findMany({
-      where: { storeId, enabled: true, provider: { in: deploymentProviders } },
+      where: { storeId, OR: routes },
       select: { provider: true },
     });
     if (enabled.length === 0) return;
@@ -95,7 +95,7 @@ export class IntegrationOutboxService implements OnApplicationBootstrap, OnModul
 
   /** Starts a best-effort immediate pass; the durable poller remains the fallback. */
   kick(): void {
-    if (this.catalog.enabledDeploymentProviders().length > 0) this.triggerFlush();
+    if (this.catalog.enabledRoutes().length > 0) this.triggerFlush();
   }
 
   private triggerFlush(): void {
@@ -106,8 +106,8 @@ export class IntegrationOutboxService implements OnApplicationBootstrap, OnModul
 
   async flush(): Promise<void> {
     if (this.flushing) return;
-    const providers = this.catalog.enabledDeploymentProviders();
-    if (!providers.length) return;
+    const routes = this.catalog.enabledRoutes();
+    if (!routes.length) return;
     this.flushing = true;
     try {
       await this.recoverAbandonedClaims();
@@ -116,31 +116,34 @@ export class IntegrationOutboxService implements OnApplicationBootstrap, OnModul
           ...(this.stores.mode === 'multi' ? {} : { storeId: this.stores.primaryStoreId() }),
           status: 'PENDING',
           nextAttemptAt: { lte: new Date() },
-          OR: providers.map(enabledStoreProvider),
+          OR: routes.map(enabledStoreProvider),
         },
         orderBy: { createdAt: 'asc' },
         take: BATCH_SIZE,
       });
-      for (const row of pending) await this.deliverOne(row);
+      for (const row of pending) {
+        const route = routes.find(item => item.provider === row.provider);
+        if (route) await this.deliverOne(row, route);
+      }
     } finally {
       this.flushing = false;
     }
   }
 
-  private async deliverOne(row: IntegrationOutbox): Promise<void> {
+  private async deliverOne(row: IntegrationOutbox, route: StoreRoute): Promise<void> {
     const lockedAt = new Date();
     const claimed = await this.prisma.integrationOutbox.updateMany({
       where: {
         id: row.id, status: 'PENDING', attempts: row.attempts, nextAttemptAt: { lte: lockedAt },
-        ...enabledStoreProvider(row.provider),
+        ...enabledStoreProvider(route),
       },
       data: { status: 'PROCESSING', lockedAt },
     });
     if (claimed.count !== 1) return;
 
-    const adapter = this.catalog.adapter(row.provider);
     const claim = { id: row.id, status: 'PROCESSING' as const, lockedAt };
     try {
+      const adapter = await this.catalog.adapter(row.storeId, row.provider);
       if (!adapter) throw new Error('Connector adapter is unavailable');
       await adapter.deliver(row.payload as unknown as OrderCreatedIntegrationEvent);
     } catch (error) {
@@ -219,8 +222,10 @@ export class IntegrationOutboxService implements OnApplicationBootstrap, OnModul
   }
 }
 
-function enabledStoreProvider(provider: IntegrationProvider): Prisma.IntegrationOutboxWhereInput {
-  return { provider, store: { integrations: { some: { provider, enabled: true } } } };
+type StoreRoute = ReturnType<IntegrationCatalogService['enabledRoutes']>[number];
+
+function enabledStoreProvider(route: StoreRoute): Prisma.IntegrationOutboxWhereInput {
+  return { provider: route.provider, store: { integrations: { some: route } } };
 }
 
 function retryDelayMs(attempt: number): number {

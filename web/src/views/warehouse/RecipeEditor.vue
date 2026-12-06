@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import DataActionButton from '@/components/DataActionButton.vue'
 import { computed, onBeforeUnmount, ref, watch, useId } from 'vue'
 import type { InventoryItemContract, InventoryRecipeRecord } from '@lingdian/contracts'
@@ -112,7 +113,7 @@ onBeforeUnmount(() => {
 <template>
   <Dialog open @update:open="close"
     ><DialogContent
-      class="max-h-[90dvh] max-w-2xl grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
+      class="h-[40rem] max-h-[90dvh] max-w-2xl grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
       :close-label="t('cancel')"
       :close-disabled="saving"
       @interact-outside="saving && $event.preventDefault()"
@@ -122,7 +123,7 @@ onBeforeUnmount(() => {
         ><DialogDescription>{{ t('recipeHint') }}</DialogDescription></DialogHeader
       >
       <DialogBody>
-        <p v-if="loading" role="status" class="text-sm text-muted-foreground">{{ t('loading') }}</p>
+        <ContentSkeleton v-if="loading" :label="t('loading')" layout="form" :count="3" />
         <div v-else-if="!record" role="alert" class="grid justify-items-start gap-3 text-sm text-destructive">
           <p>{{ t(error || 'loadFailed') }}</p>
           <DataActionButton action="refresh" :label="t('refresh')" @click="load" />
@@ -139,6 +140,7 @@ onBeforeUnmount(() => {
                 @keydown.enter.prevent="lookup" /></label
             ><Button variant="outline" :disabled="finding || saving" @click="lookup">{{ t('searchButton') }}</Button>
           </div>
+          <ContentSkeleton v-if="finding" :label="t('loading')" :count="1" />
           <p v-if="total > 100" class="text-xs text-muted-foreground">{{ t('materialLimit') }}</p>
           <form :id="formId" class="grid gap-4" @submit.prevent="save">
             <fieldset :disabled="saving || closePending" class="grid min-w-0 gap-3">

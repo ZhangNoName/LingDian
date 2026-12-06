@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import { readMerchantViewData } from '@/lib/merchant-view-data'
 import FilterToggle from '@/components/FilterToggle.vue'
 import MerchantDatePicker from '@/components/MerchantDatePicker.vue'
@@ -86,7 +87,7 @@ watch(() => [route.query.startAt, route.query.endAt], () => {
 onBeforeUnmount(() => { sequence++ })
 </script>
 <template>
-  <section class="grid min-w-0 gap-4 lg:gap-5" :lang="locale">
+  <section class="@container grid min-w-0 gap-4 lg:gap-5" :lang="locale">
     <div class="border bg-card">
       <form
         id="dashboard-filters"
@@ -94,8 +95,7 @@ onBeforeUnmount(() => { sequence++ })
         class="flex flex-wrap items-end gap-3 px-3 py-4 sm:px-4"
         @submit.prevent="apply"
       >
-        <MerchantDatePicker :label="t('from')" v-model="from" required />
-        <MerchantDatePicker :label="t('to')" v-model="to" :min="from" required />
+        <MerchantDatePicker v-model="from" v-model:end="to" :label="t('dateRange')" :maximum-days="366" range required />
         <div class="flex flex-wrap gap-1" role="group" :aria-label="t('filters')">
           <Button
             v-for="choice in [{ days: 1, key: 'today' as const }, { days: 7, key: 'week' as const }, { days: 30, key: 'month' as const }]"
@@ -118,21 +118,21 @@ onBeforeUnmount(() => { sequence++ })
       </ListToolbar>
     </div>
     <p v-if="dirty" role="status" class="text-sm text-status-warning-ink">{{ t('dirty') }}</p>
-    <p v-if="loading" role="status" class="p-8 text-center text-muted-foreground">{{ t('loading') }}</p>
+    <ContentSkeleton v-if="loading" :label="t('loading')" layout="dashboard" />
     <Card v-else-if="error" role="alert" class="items-start gap-3 p-6 text-sm">
       <p>{{ t(error) }}</p>
       <DataActionButton action="refresh" :label="t('refresh')" @click="load()" />
     </Card>
     <template v-else-if="result">
-      <dl class="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <Card v-for="metric in metrics" :key="metric.key" class="min-w-0 gap-3 p-3 sm:p-4">
-          <dt class="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-            <span class="grid size-8 shrink-0 place-items-center rounded-md bg-accent text-primary">
-              <component :is="metric.icon" class="size-4" aria-hidden="true" />
+      <dl class="grid grid-cols-2 gap-2 @min-[38rem]:grid-cols-4">
+        <Card v-for="metric in metrics" :key="metric.key" class="min-w-0 justify-between gap-1.5 px-3 py-2.5">
+          <dt class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <span class="grid size-5 shrink-0 place-items-center rounded bg-accent text-primary">
+              <component :is="metric.icon" class="size-3.5" aria-hidden="true" />
             </span>
             {{ t(metric.key) }}
           </dt>
-          <dd class="wrap-anywhere text-xl font-semibold tracking-tight tabular-nums sm:text-3xl" :class="metric.key === 'paidAmount' && 'text-primary'">
+          <dd class="wrap-anywhere text-xl font-semibold leading-tight tracking-tight tabular-nums" :class="metric.key === 'paidAmount' && 'text-primary'">
             {{ metric.value }}
           </dd>
         </Card>
@@ -141,16 +141,20 @@ onBeforeUnmount(() => { sequence++ })
       <div class="grid min-w-0 gap-4 lg:gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Card class="min-w-0 gap-0 p-0">
           <h2 class="border-b px-4 py-3 font-semibold sm:px-5">{{ t('status') }}</h2>
-          <dl class="grid grid-cols-2 gap-x-4 gap-y-3 p-4 sm:gap-x-8 sm:px-5">
-            <div v-for="row in statusBreakdown" :key="row.status" class="relative grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 pb-2.5">
-              <dt><Badge :variant="statusTagType(row.status)" class="max-w-full whitespace-normal">{{ t(row.status) }}</Badge></dt>
-              <dd class="text-sm font-semibold tabular-nums">
+          <dl class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,4.75rem),1fr))] gap-2 p-4 sm:px-5">
+            <Card v-for="row in statusBreakdown" :key="row.status"
+              class="relative aspect-square min-w-0 items-center justify-center gap-1 rounded-lg bg-muted/25 p-1.5 text-center shadow-none">
+              <dt class="max-w-full">
+                <Badge :variant="statusTagType(row.status)" class="max-w-full whitespace-normal px-1.5 leading-tight">{{ t(row.status) }}</Badge>
+              </dt>
+              <dd class="max-w-full wrap-anywhere font-semibold leading-tight tabular-nums"
+                :class="row.count >= 1000000 ? 'text-sm' : 'text-lg'">
                 {{ number(row.count) }}
-                <span aria-hidden="true" class="absolute inset-x-0 bottom-0 h-1 bg-muted">
+                <span v-if="row.count > 0" aria-hidden="true" class="absolute inset-x-2 bottom-1.5 h-0.5 overflow-hidden rounded-full bg-muted">
                   <span class="block h-full bg-primary" :style="{ width: `${row.share * 100}%` }" />
                 </span>
               </dd>
-            </div>
+            </Card>
           </dl>
         </Card>
 
