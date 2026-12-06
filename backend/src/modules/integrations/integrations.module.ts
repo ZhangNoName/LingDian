@@ -1,3 +1,5 @@
+import { LocalPrintersService } from '../local-printers/local-printers.service';
+import { MerchantPrinterController, PrinterDeviceController } from '../local-printers/local-printers.controller';
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { MerchantModule } from '../merchant/merchant.module';
@@ -8,8 +10,8 @@ import { StoresModule } from '../stores/stores.module';
 
 @Module({
   imports: [AuthModule, MerchantModule, StoresModule],
-  controllers: [IntegrationsController],
-  providers: [IntegrationCatalogService, IntegrationOutboxService],
-  exports: [IntegrationCatalogService, IntegrationOutboxService],
+  controllers: [IntegrationsController, MerchantPrinterController, PrinterDeviceController],
+  providers: [LocalPrintersService, IntegrationCatalogService, IntegrationOutboxService],
+  exports: [LocalPrintersService, IntegrationCatalogService, IntegrationOutboxService],
 })
 export class IntegrationsModule {}

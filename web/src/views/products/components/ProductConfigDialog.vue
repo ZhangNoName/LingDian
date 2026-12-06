@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import DataActionButton from '@/components/DataActionButton.vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { Button } from '@lingdian/console-ui/button'
@@ -234,7 +235,7 @@ async function save() {
         />
       </DialogHeader>
       <div class="min-h-0 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
-        <p v-if="loading" role="status" class="py-6 text-center text-sm text-muted-foreground">{{ t('loading') }}</p>
+        <ContentSkeleton v-if="loading" :label="t('loading')" layout="form" />
         <div v-else-if="!product || !draft" role="alert" class="grid justify-items-center gap-3 py-6 text-sm">
           <p>{{ t('loadFailed') }}</p>
           <DataActionButton action="refresh" :label="t('refresh')" @click="$emit('retry')" />

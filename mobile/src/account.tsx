@@ -7,7 +7,7 @@ import { auth, useAuth, workspaceLabel, type AccountWorkspace, type Workspace } 
 import { useApi, useData, useWorkspace } from './context';
 import { privacyPolicyDocument, userAgreementDocument } from './legal-documents';
 import { selectPhoto } from './photo-picker';
-import { Badge, Button, Chip, ChipRow, colors, Empty, ErrorLine, Field, Icon, layout, ListRow, Loading, Page, Panel, Section } from './ui';
+import { Badge, Button, Chip, ChipRow, colors, Empty, ErrorLine, Field, Icon, layout, ListRow, ScreenSkeleton, Page, Panel, Section } from './ui';
 
 type LoginMethod = 'customer-sms' | 'admin-sms' | 'password';
 
@@ -186,7 +186,7 @@ export function Profile() {
     },
     onSuccess: (changed) => { if (changed) void client.invalidateQueries({ queryKey: [api.key, path] }); },
   });
-  if (profile.isPending) return <Loading />;
+  if (profile.isPending) return <ScreenSkeleton inset variant="profile" count={0} />;
   if (profile.isError) return <Empty title="无法加载资料" detail={humanError(profile.error)} action="重试" onAction={() => void profile.refetch()} />;
   const photo = assetUrl(profile.data?.avatar_data_url);
   return <Page>

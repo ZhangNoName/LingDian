@@ -130,7 +130,7 @@ function focusInvalidInput(event: FocusEvent) {
               :value="itemValue(option.value)"
               :text-value="option.label"
               :disabled="option.disabled"
-              class="flex cursor-default items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50"
+              class="flex items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50"
             >
               <span class="min-w-0 wrap-anywhere">{{ option.label }}</span>
               <ComboboxItemIndicator class="shrink-0"><CheckIcon class="size-4" /></ComboboxItemIndicator>

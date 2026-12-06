@@ -15,6 +15,7 @@ import {
 } from 'reka-ui'
 import { Button, IconButton } from '../button'
 import { inputClasses } from '../input/styles'
+import { Skeleton } from '../skeleton'
 import { cn } from '../utils'
 
 const props = defineProps<{
@@ -144,7 +145,11 @@ function clear() {
         class="z-50 w-(--reka-combobox-trigger-width) max-w-(--reka-combobox-content-available-width) origin-(--reka-combobox-content-transform-origin) overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95"
       >
         <ComboboxViewport class="max-h-[min(16rem,var(--reka-combobox-content-available-height))] overflow-auto overscroll-contain p-1">
-          <p v-if="loadingLabel" role="status" class="px-2 py-3 text-sm text-muted-foreground">{{ loadingLabel }}</p>
+          <div v-if="loadingLabel" role="status" class="grid gap-3 px-2 py-3">
+            <span class="sr-only">{{ loadingLabel }}</span>
+            <Skeleton class="h-3 w-3/4 max-w-40" />
+            <Skeleton class="h-3 w-1/2 max-w-28" />
+          </div>
           <ComboboxEmpty v-else class="py-6 text-center text-sm">{{ emptyLabel ?? '没有匹配选项' }}</ComboboxEmpty>
           <ComboboxItem
             v-for="option in options"
@@ -153,7 +158,7 @@ function clear() {
             :disabled="option.disabled"
             :aria-disabled="option.disabled || undefined"
             data-slot="combobox-item"
-            class="relative flex cursor-default items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50"
+            class="relative flex items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50"
           >
             <span class="min-w-0 wrap-anywhere">{{ option.label }}</span>
             <ComboboxItemIndicator class="shrink-0"><CheckIcon class="size-4" /></ComboboxItemIndicator>

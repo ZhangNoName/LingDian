@@ -220,6 +220,7 @@ model Store {
   name                String
   contactName         String?
   contactPhone        String?
+  receiptFooter       String?              @db.VarChar(200)
   address             String?
   businessHours       String?
   status              StoreStatus          @default(OPEN)
@@ -232,6 +233,7 @@ model Store {
   products            Product[]
   selectionGroups     SelectionGroup[]
   orders              Order[]
+  localPrinter        LocalPrinter?
   integrations        StoreIntegration[]
   integrationEvents   IntegrationOutbox[]
   paymentAccounts     PaymentAccount[]
@@ -416,6 +418,39 @@ model InventoryReservation {
   @@map("inventory_reservations")
 }
 
+model LocalPrinter {
+  storeId        String   @id
+  deviceHash     String?  @db.Char(64)
+  pairingHash    String?  @db.Char(64)
+  pairingExpires DateTime?
+  printerName    String?
+  lastSeenAt     DateTime?
+  autoPrint      Boolean  @default(false)
+  store          Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  jobs           LocalPrintJob[]
+
+  @@map("local_printers")
+}
+
+model LocalPrintJob {
+  id         String   @id @default(cuid())
+  storeId    String
+  requestKey String   @db.VarChar(128)
+  kind       String   @db.VarChar(12)
+  orderId    String?
+  orderNo    String?
+  receipt    String   @db.MediumText
+  status     String   @default("PENDING") @db.VarChar(16)
+  claimedBy  String?  @db.Char(64)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  printer    LocalPrinter @relation(fields: [storeId], references: [storeId], onDelete: Cascade)
+
+  @@unique([storeId, requestKey])
+  @@index([storeId, status, createdAt])
+  @@map("local_print_jobs")
+}
+
 model StoreIntegration {
   id        String              @id @default(cuid())
   storeId   String
@@ -424,6 +459,9 @@ model StoreIntegration {
   createdAt DateTime            @default(now())
   updatedAt DateTime            @updatedAt
   store     Store               @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  connectorEndpoint String? @db.VarChar(2048)
+  connectorSecret   String? @db.Text
 
   @@unique([storeId, provider])
   @@index([provider, enabled])

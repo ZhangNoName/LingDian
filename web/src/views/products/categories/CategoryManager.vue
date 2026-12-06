@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import DataActionButton from '@/components/DataActionButton.vue'
 import ListToolbar from '@/components/table/ListToolbar.vue'
 import TablePagination from '@/components/table/TablePagination.vue'
@@ -121,7 +122,7 @@ onBeforeUnmount(() => {
 <template>
   <Dialog :open="open" @update:open="close">
     <DialogContent
-      class="max-h-[96dvh] max-w-3xl grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-2 overflow-hidden p-3 sm:gap-4 sm:p-5"
+      class="h-[40rem] max-h-[96dvh] max-w-3xl grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-2 overflow-hidden p-3 sm:gap-4 sm:p-5"
       :close-label="t('close')" :close-disabled="busy" :aria-describedby="undefined"
     >
       <DialogHeader class="min-w-0 pe-10">
@@ -160,7 +161,7 @@ onBeforeUnmount(() => {
         </ListToolbar>
         <p v-if="dirty" role="status" class="text-sm text-amber-800">{{ t('dirty') }}</p>
         <p v-else-if="saved" role="status" class="text-sm text-emerald-700">{{ t('saved') }}</p>
-        <p v-if="loading" role="status" class="help">{{ t('loading') }}</p>
+        <ContentSkeleton v-if="loading" :label="t('loading')" />
         <div v-else-if="failed" role="alert">
           <p>{{ t('failed') }}</p>
           <DataActionButton action="refresh" :label="t('reload')" @click="load" />

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import MerchantDatePicker from '@/components/MerchantDatePicker.vue'
 import DataActionButton from '@/components/DataActionButton.vue'
 import ListToolbar from '@/components/table/ListToolbar.vue'
@@ -176,7 +177,7 @@ onBeforeUnmount(() => { sequence++ })
       <span>{{ mode === 'report' ? report?.rows[0]?.name : history?.items[0]?.itemName }}</span>
       <Button variant="ghost" size="sm" @click="navigate({ ...state, itemId: '', page: 1 })">{{ t('allRecords') }}</Button>
     </div>
-    <p v-if="loading" class="empty" role="status">{{ t('loading') }}</p>
+    <ContentSkeleton v-if="loading" :label="t('loading')" class="m-4" />
     <div v-else-if="errorKey" class="empty" role="alert"><p>{{ t(errorKey) }}</p><DataActionButton action="refresh" :label="t('refresh')" class="mt-3" @click="load(true)" /></div>
     <p v-else-if="!total" class="empty">{{ t(mode === 'report' ? 'reportEmpty' : 'noHistory') }}</p>
     <InventoryAnalysis v-else-if="analysisMode && report" :report="report" :state="state" :store-name="storeName" :dirty="dirty" />

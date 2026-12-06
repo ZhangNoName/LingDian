@@ -6,7 +6,7 @@
     <view :id="creating ? 'address-form' : 'address-list'" class="address-content" :class="{ 'address-form-content': creating }">
       <AddressForm v-if="creating" :saving="saving" :error="saveError" @save="saveAddress" />
       <template v-else>
-        <view v-if="loading" class="state-card"><text>正在加载地址…</text></view>
+        <ContentSkeleton v-if="loading" label="正在加载地址…" :count="2" />
         <view v-else-if="loadError" class="state-card empty-card">
           <text class="state-title">{{ loadError }}</text>
           <AppActionButton size="small" variant="outline" @activate="loadAddresses">重试</AppActionButton>
@@ -51,6 +51,7 @@ import type { CreateUserAddressRequest, UserAddress } from "@lingdian/contracts"
 import { onLoad, onShow } from "@dcloudio/uni-app";
 import { computed, ref, watch } from "vue";
 import AppNavBar from "@/components/app/AppNavBar.vue";
+import ContentSkeleton from "@/components/app/ContentSkeleton.vue";
 import AddressForm from "@/components/address/AddressForm.vue";
 import Layout from "@/layout/layout.vue";
 import { addresses, formatAddress } from "@/services/addresses";

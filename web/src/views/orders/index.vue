@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton, Skeleton } from '@lingdian/console-ui/skeleton'
 import { readMerchantViewData } from '@/lib/merchant-view-data'
 import FilterToggle from '@/components/FilterToggle.vue'
 import ListToolbar from '@/components/table/ListToolbar.vue'
@@ -189,7 +190,7 @@ onBeforeUnmount(() => { disposed = true; listSequence++; detailSequence++ })
 </script>
 <template>
   <section class="grid min-w-0 gap-4" :lang="locale">
-    <SummaryMetrics :metrics="metrics" :more-label="t('moreSummary')" desktop-columns="xl:grid-cols-6" />
+    <SummaryMetrics :metrics="metrics" :more-label="t('moreSummary')" :loading="loading" desktop-columns="xl:grid-cols-6" />
     <Card class="min-w-0 gap-0 p-0">
       <form
         id="order-filters"
@@ -251,7 +252,7 @@ onBeforeUnmount(() => { disposed = true; listSequence++; detailSequence++ })
       </ListToolbar>
       <p v-if="notice" role="status" class="border-t px-4 py-3 text-sm">{{ t(notice) }}</p>
       <div ref="listPanel" tabindex="-1" class="min-w-0 border-t focus-visible:outline-2 focus-visible:-outline-offset-2">
-        <p v-if="loading" role="status" class="p-8 text-center text-sm text-muted-foreground">{{ t('loading') }}</p>
+        <ContentSkeleton v-if="loading" :label="t('loading')" class="m-4" />
         <div v-else-if="error" role="alert" class="p-8 text-sm">
           <p>{{ t(error) }}</p>
           <DataActionButton action="refresh" :label="t('refresh')" class="mt-3" @click="load()" />
@@ -259,7 +260,8 @@ onBeforeUnmount(() => { disposed = true; listSequence++; detailSequence++ })
         <p v-else-if="!orders.length" class="p-8 text-center text-sm text-muted-foreground">{{ t('empty') }}</p>
         <OrderList v-else :orders="orders" @detail="openDetail" @action="openQuickAction" />
         <div v-if="!error" class="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-sm text-muted-foreground">
-          <span>{{ total.toLocaleString(locale) }} {{ t('records') }}</span>
+          <Skeleton v-if="loading" class="h-3.5 w-12" />
+          <span v-else>{{ total.toLocaleString(locale) }} {{ t('records') }}</span>
           <div class="flex gap-2">
             <TablePagination
               :page-size="state.pageSize"

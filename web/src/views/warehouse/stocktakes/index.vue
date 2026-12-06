@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import { readMerchantViewData } from '@/lib/merchant-view-data'
 import { Badge } from '@lingdian/console-ui/badge'
 import DataActionButton from '@/components/DataActionButton.vue'
@@ -117,7 +118,7 @@ onBeforeUnmount(() => {
       <Button type="submit" form="stocktake-filters" variant="outline" :disabled="loading">{{ t('apply') }}</Button>
       <Button type="button" variant="ghost" :disabled="loading" @click="reset">{{ t('reset') }}</Button>
     </ListToolbar>
-    <p v-if="loading" role="status" class="help py-8 text-center">{{ t('loading') }}</p>
+    <ContentSkeleton v-if="loading" :label="t('loading')" />
     <div v-else-if="failed" role="alert">
       <p>{{ t('failed') }}</p>
       <DataActionButton action="refresh" :label="t('reload')" @click="load()" />

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import DataActionButton from '@/components/DataActionButton.vue'
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 import type { StocktakeRecord } from '@lingdian/contracts'
@@ -157,13 +158,13 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <Dialog :open="!!id" @update:open="close"
-    ><DialogContent class="max-h-[92dvh] max-w-4xl grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden" :close-label="t('close')" :close-disabled="saving"
+    ><DialogContent class="h-[42rem] max-h-[92dvh] max-w-4xl grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden" :close-label="t('close')" :close-disabled="saving"
       ><DialogHeader class="min-w-0 pe-10"
         ><DialogTitle>{{ record?.title ?? t('title') }}</DialogTitle
         ><DialogDescription>{{ t(editable ? 'draftSummary' : 'recordSummary') }}</DialogDescription></DialogHeader
       >
       <DialogBody>
-        <p v-if="loading" role="status" class="help">{{ t('loading') }}</p>
+        <ContentSkeleton v-if="loading" :label="t('loading')" layout="detail" :count="3" />
         <div v-else-if="failed" role="alert">
           <p>{{ t('failed') }}</p>
           <DataActionButton action="refresh" :label="t('reload')" @click="load" />

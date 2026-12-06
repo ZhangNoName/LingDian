@@ -10,13 +10,14 @@
       </view>
       <view class="content">
         <ServiceModeCards v-if="availableServiceModes.length" :modes="availableServiceModes" @select="goMenu" />
+        <ContentSkeleton v-else-if="!menu && !menuError" label="正在加载点餐方式…" variant="tiles" :count="2" />
         <MemberStrip :presentation="customerPresentation" @login="goLogin" />
         <RecommendSection v-if="menu" :products="featuredProducts" @browse="goMenu" @select="goSpec" />
         <view v-else-if="menuError" class="menu-state">
           <text>{{ menuError }}</text>
           <AppActionButton variant="outline" size="small" @activate="loadMenu">重试</AppActionButton>
         </view>
-        <text v-else>正在加载菜单…</text>
+        <ContentSkeleton v-else label="正在加载推荐餐品…" variant="products" :count="2" />
       </view>
     </view>
   </Layout>
@@ -27,6 +28,7 @@ import { computed, ref, shallowRef, watch } from "vue";
 import { onLoad, onShow } from "@dcloudio/uni-app";
 import Layout from "@/layout/layout.vue";
 import AppActionButton from "@/components/app/AppActionButton.vue";
+import ContentSkeleton from "@/components/app/ContentSkeleton.vue";
 import HomeHero from "@/components/home/HomeHero.vue";
 import MemberStrip from "@/components/home/MemberStrip.vue";
 import RecommendSection from "@/components/home/RecommendSection.vue";

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import { readMerchantViewData } from '@/lib/merchant-view-data'
 import FilterToggle from '@/components/FilterToggle.vue'
 import ListToolbar from '@/components/table/ListToolbar.vue'
@@ -292,9 +293,7 @@ onBeforeUnmount(() => {
       <p v-if="filterSummary" class="break-words md:hidden">{{ filterSummary }}</p>
     </div>
     <p v-if="dirty" role="status" class="border-b px-4 py-2 text-xs text-amber-800">{{ t('unapplied') }}</p>
-    <p v-if="loading" role="status" class="p-8 text-center text-sm text-muted-foreground">
-      {{ t('loading') }}
-    </p>
+    <ContentSkeleton v-if="loading" :label="t('loading')" class="m-4" />
     <div v-else-if="failed" role="alert" class="grid justify-items-start gap-3 p-8 text-sm text-destructive">
       <p>{{ t('loadFailed') }}</p>
       <DataActionButton action="refresh" :label="t('refresh')" @click="load()" />

@@ -53,7 +53,7 @@ export function CatalogRecord({ id }: { id: string }) {
   const query = useData<ProductRecordContract>(`${products}/${encodeURIComponent(id)}`);
   const [selectedId, setSelectedId] = useState<string>();
   const item = query.data;
-  if (!item) return <DataState pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
+  if (!item) return <DataState variant="detail" pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
   const image = assetUrl(item.image_url);
   const description = productDescription(item.description);
   const selected = item.skus.find((sku) => sku.id === selectedId);
@@ -103,7 +103,7 @@ type ExistingProductRoute = Extract<CatalogFormRoute, { name: 'products'; id: st
 
 function ExistingProductForm({ route }: { route: ExistingProductRoute }) {
   const query = useData<ProductRecordContract>(`${products}/${encodeURIComponent(route.id)}`);
-  if (!query.data) return <DataState pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
+  if (!query.data) return <DataState variant="form" pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
   if ('skuId' in route) {
     if (route.action !== 'sku-price' && route.action !== 'sku-stock') return <Empty title="未找到规格编辑入口" />;
     const sku = query.data.skus.find((entry) => entry.id === route.skuId);

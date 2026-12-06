@@ -75,6 +75,7 @@ test('integration controller rejects foreign stores before a write and forwards 
   );
   assert.throws(() => controller.setEnabled('foreign', 'CASHIER', { enabled: true }, user), /not authorized/);
   assert.equal(called, false);
+  assert.throws(() => controller.connect('foreign', 'CASHIER', { endpoint: '', signing_secret: '' }, user), /not authorized/);
   controller.setEnabled('store-a', 'CASHIER', { enabled: true }, user);
   assert.equal(called, true);
 });

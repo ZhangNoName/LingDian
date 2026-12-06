@@ -24,7 +24,7 @@ function select(value: string) {
 </script>
 
 <template>
-  <div class="flex items-center justify-end gap-1" @click.stop>
+  <div class="flex items-center justify-end gap-1">
     <TableAction
       data-order-detail
       :icon="EyeIcon"

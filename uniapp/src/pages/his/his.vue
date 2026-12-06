@@ -1,7 +1,7 @@
 <template>
   <Layout active="orders" :scroll-into-view="'orders-' + activeTab">
     <template #header>
-      <AppNavBar title="订单" show-back @back="goHome" />
+      <AppNavBar title="我的订单" show-back @back="goHome" />
       <OrderStatusTabs :active="activeTab" @change="activeTab = $event" />
     </template>
     <view :id="'orders-' + activeTab" class="orders-content">
@@ -9,18 +9,19 @@
         v-for="order in filteredOrders"
         :key="order.id"
         :order="order"
-        @detail="goDetail"
         @reorder="goMenu"
       />
-      <button v-if="hasMore" class="load-more" :loading="loadingMore" @tap="loadMore">
-        {{ loadingMore ? "加载中…" : "加载更多" }}
+      <ContentSkeleton v-if="loadingMore && hasMore" label="正在加载更多订单…" :count="1" />
+      <button v-if="hasMore" class="load-more" :disabled="loadingMore" @tap="loadMore">
+        加载更多
       </button>
       <view v-if="loadError" class="empty" role="alert">
         <text>{{ loadError }}</text>
         <AppActionButton @activate="loadOrders">重试</AppActionButton>
       </view>
-      <view v-else-if="!loadingMore && filteredOrders.length === 0 && !hasMore" class="empty">
-        <text class="empty-title">{{ activeTab === "current" ? "暂无当前订单" : "暂无历史订单" }}</text>
+      <ContentSkeleton v-else-if="loadingMore && filteredOrders.length === 0 && !hasMore" label="正在加载订单…" />
+      <view v-else-if="filteredOrders.length === 0 && !hasMore" class="empty">
+        <text class="empty-title">{{ emptyTitle[activeTab] }}</text>
         <AppActionButton @activate="goMenu">去点餐</AppActionButton>
       </view>
     </view>
@@ -33,18 +34,24 @@ import AppActionButton from "@/components/app/AppActionButton.vue";
 import { computed, ref, watch } from "vue";
 import { onShow } from "@dcloudio/uni-app";
 import AppNavBar from "@/components/app/AppNavBar.vue";
+import ContentSkeleton from "@/components/app/ContentSkeleton.vue";
 import OrderHistoryCard from "@/components/orders/OrderHistoryCard.vue";
 import OrderStatusTabs from "@/components/orders/OrderStatusTabs.vue";
 import Layout from "@/layout/layout.vue";
 import { requireCustomerAuth } from "@/services/auth-navigation";
 import { fetchOrders } from "@/services/orders";
-import type { OrderSummary } from "@/types/order";
+import type { OrderListTab, OrderSummary } from "@/types/order";
 
-const activeTab = ref<"current" | "history">("current");
+const activeTab = ref<OrderListTab>("all");
+const emptyTitle: Record<OrderListTab, string> = {
+  all: "暂无订单",
+  current: "暂无当前订单",
+  history: "暂无历史订单",
+};
 const orders = ref<OrderSummary[]>([]);
 const page = ref(1);
 const total = ref(0);
-const loadingMore = ref(false);
+const loadingMore = ref(true);
 const loadError = ref("");
 const pageSize = 20;
 const historyStatuses = new Set(["finished", "cancelled", "failed", "timedOut", "refunded"]);
@@ -59,6 +66,7 @@ watch(() => customerAuth.getUser()?.userId, () => {
 });
 
 const filteredOrders = computed(() => {
+  if (activeTab.value === "all") return orders.value;
   return orders.value.filter((order) => {
     const isHistory = historyStatuses.has(order.status);
     return activeTab.value === "history" ? isHistory : !isHistory;
@@ -112,16 +120,13 @@ function goHome() {
 function goMenu() {
   uni.redirectTo({ url: "/pages/order/order" });
 }
-
-function goDetail(orderId: string) {
-  uni.navigateTo({ url: `/pages/order-detail/order-detail?id=${encodeURIComponent(orderId)}` });
-}
 </script>
 
 <style scoped>
 .orders-content {
-  display: flow-root;
-  padding-bottom: 12rpx;
+  display: grid;
+  gap: 16rpx;
+  padding: var(--ld-page-padding) 0;
 }
 
 .empty {

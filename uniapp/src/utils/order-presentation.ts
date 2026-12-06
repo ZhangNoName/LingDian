@@ -1,4 +1,21 @@
-import type { OrderSource } from "@/types/order";
+import type { OrderSource, OrderSummary } from "@/types/order";
+
+export function formatOrderStatus({ status, serviceMode }: Pick<OrderSummary, "status" | "serviceMode">): string {
+  const labels: Record<OrderSummary["status"], string> = {
+    pendingPay: "待支付",
+    paid: "已支付",
+    making: "制作中",
+    ready: serviceMode === "delivery" ? "待配送" : "待取餐",
+    finished: "已完成",
+    cancelled: "已取消",
+    failed: "订单失败",
+    timedOut: "已超时",
+    refunding: "退款中",
+    refunded: "已退款",
+    unknown: "状态待刷新",
+  };
+  return labels[status];
+}
 
 const orderSourceLabels: Record<OrderSource, string> = {
   MINIAPP: "小程序",

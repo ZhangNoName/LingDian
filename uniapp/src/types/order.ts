@@ -16,6 +16,7 @@ export type OrderStatus =
   | "unknown";
 
 export type { OrderSource };
+export type OrderListTab = "all" | "current" | "history";
 
 export type OrderSummary = {
   id: string;
@@ -31,7 +32,7 @@ export type OrderSummary = {
   createdAt: string;
   totalAmount: number;
   itemCount: number;
-  productThumbs: string[];
+  productSummary: { id: string; name: string; quantity: number }[];
 };
 
 export type OrderDetailItem = {
@@ -59,6 +60,8 @@ export type OrderDetail = OrderSummary & {
   expectedTime: string | null;
   servedAt: string | null;
   paymentMethod: string;
+  paymentRequired: boolean;
+  paidAt: string | null;
   paymentChannel?: string;
   remark: string;
   items: OrderDetailItem[];

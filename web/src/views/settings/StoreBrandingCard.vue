@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import { BRANDING_IMAGE_MAX_BYTES, BRANDING_IMAGE_TYPES } from '@lingdian/contracts'
 import { BrandingImageField } from '@lingdian/console-ui/branding'
 import { Button } from '@lingdian/console-ui/button'
 import { Card } from '@lingdian/console-ui/card'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, nextTick, ref, shallowRef } from 'vue'
 import DataActionButton from '@/components/DataActionButton.vue'
 import { useLocale } from '@/i18n/locale'
 import { brandingImageUrl, loadStoreBranding, platformBranding, saveStoreIcon, selectedStoreBranding, storeBrandingLoadFailed } from '@/services/branding'
@@ -15,11 +16,14 @@ const saving = ref(false)
 const saved = ref(false)
 const error = ref(false)
 const text = computed(() => locale.value === 'en-US' ? {
+  choose: 'Choose image',
+  replace: 'Replace image',
+  unavailable: 'Image could not be loaded',
   title: 'Store branding',
   icon: 'Website icon',
   loading: 'Loading store branding…',
   loadFailed: 'Could not load store branding.',
-  saveFailed: 'Could not save the store icon. Check the image and try again.',
+  saveFailed: 'Could not save the store icon. Try again or choose another image.',
   retry: 'Retry',
   save: 'Save changes',
   saving: 'Saving…',
@@ -31,11 +35,14 @@ const text = computed(() => locale.value === 'en-US' ? {
   resetLabel: 'Use platform icon',
   undoLabel: 'Undo change',
 } : {
+  choose: '选择图片',
+  replace: '更换图片',
+  unavailable: '图片无法读取',
   title: '门店品牌',
   icon: '网站图标',
   loading: '正在读取门店品牌…',
   loadFailed: '无法读取门店品牌。',
-  saveFailed: '无法保存门店图标，请检查图片后重试。',
+  saveFailed: '无法保存门店图标，请重试或重新选图。',
   retry: '重试',
   save: '保存更改',
   saving: '正在保存…',
@@ -54,12 +61,14 @@ const inheritedIconUrl = computed(() => {
 })
 
 function edit(value: File | null | undefined) {
+  if (saving.value) return
   draft.value = value
   saved.value = false
   error.value = false
+  if (value) void save()
 }
 
-async function save() {
+async function save(event?: SubmitEvent) {
   if (saving.value || draft.value === undefined) return
   saving.value = true
   error.value = false
@@ -70,7 +79,12 @@ async function save() {
   } catch {
     error.value = true
   } finally {
+    const restoreFocus = saved.value && event?.submitter === document.activeElement
     saving.value = false
+    if (restoreFocus) {
+      await nextTick()
+      document.getElementById('store-brand-icon')?.focus()
+    }
   }
 }
 </script>
@@ -85,16 +99,17 @@ async function save() {
       <p class="text-sm text-destructive" role="alert">{{ text.loadFailed }}</p>
       <DataActionButton action="refresh" class="mt-2" :label="text.retry" @click="loadStoreBranding(storeId)" />
     </div>
-    <p v-else-if="!selectedStoreBranding" class="text-sm text-muted-foreground" role="status">{{ text.loading }}</p>
-    <form v-else class="grid min-w-0 max-w-md gap-4" @submit.prevent="save">
+    <ContentSkeleton v-else-if="!selectedStoreBranding" :label="text.loading" layout="form" :count="2" class="max-w-xl" />
+    <form v-else :aria-busy="saving" class="grid min-w-0 max-w-xl gap-3" @submit.prevent="save">
       <BrandingImageField id="store-brand-icon" :label="text.icon" :model-value="draft"
         :current-url="iconUrl" :fallback-url="inheritedIconUrl" :accept="BRANDING_IMAGE_TYPES" :max-bytes="BRANDING_IMAGE_MAX_BYTES"
+        :choose-label="text.choose" :replace-label="text.replace" :unavailable-label="text.unavailable"
         :hint="text.hint" :file-error="text.fileError" :default-label="text.defaultLabel" :current-label="text.currentLabel"
         :reset-label="text.resetLabel" :undo-label="text.undoLabel" :disabled="saving" @update:model-value="edit" />
       <p v-if="error" class="text-sm text-destructive" role="alert">{{ text.saveFailed }}</p>
       <p v-if="saved" class="text-sm text-status-success-ink" role="status">{{ text.saved }}</p>
-      <Button type="submit" class="justify-self-start" :disabled="saving || draft === undefined">
-        {{ saving ? text.saving : text.save }}
+      <Button v-if="!saving && (draft === null || error)" type="submit" class="justify-self-end">
+        {{ error ? text.retry : text.save }}
       </Button>
     </form>
   </Card>

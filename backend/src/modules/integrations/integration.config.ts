@@ -48,6 +48,7 @@ export function validateIntegrationEnv(env: EnvRecord, errors: string[]): void {
 
     const endpoint = clean(env[endpointName]);
     const secret = clean(env[secretName]);
+    if (!endpoint && !secret) continue; // Stores may supply their own connectors.
     if (!endpoint) errors.push(`${endpointName} is required when ${enabledName}=true`);
     if (!secret || secret.length < 32) errors.push(`${secretName} must contain at least 32 characters`);
 

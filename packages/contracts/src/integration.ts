@@ -19,8 +19,16 @@ export type IntegrationCapabilityContract = {
   /** Both the deployment kill switch and the store-level switch are on. */
   enabled: boolean;
   store_id: string;
+  /** Merchant-owned endpoint. Signing credentials are never returned. */
+  connector_endpoint?: string | null;
+  can_configure?: boolean;
   reason: string | null;
   reason_code?: 'DEPLOYMENT_DISABLED' | 'NOT_CONFIGURED' | null;
+};
+
+export type ConnectStoreIntegrationRequest = {
+  endpoint: string;
+  signing_secret: string;
 };
 
 export type SetIntegrationEnabledRequest = {

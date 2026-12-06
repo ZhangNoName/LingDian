@@ -13,7 +13,7 @@ import { availableModes, useMenu } from './menu';
 import { PagedList } from './operations';
 import { productDescription } from '@lingdian/common';
 import { ProductPhoto } from './product-photo';
-import { Badge, Button, Chip, ChipRow, colors, Empty, ErrorLine, Field, Icon, layout, ListRow, Loading, Page, Section } from './ui';
+import { Badge, Button, Chip, ChipRow, colors, Empty, ErrorLine, Field, Icon, layout, ListRow, ScreenSkeleton, Page, Section } from './ui';
 
 function isOrderable(product: ProductRecordContract) {
   return product.status === 'ACTIVE' && product.skus.some((sku) => sku.is_active);
@@ -50,7 +50,7 @@ export function Menu() {
     .filter((product) => !search.trim() || `${product.name} ${productDescription(product.description)}`.toLowerCase().includes(search.trim().toLowerCase())),
   [category, menu.data, search]);
 
-  if (menu.isPending) return <Loading label="正在获取菜单…" />;
+  if (menu.isPending) return <ScreenSkeleton inset label="正在获取菜单…" variant="menu" />;
   if (!menu.data) return <Page>
     <Empty title="菜单暂时无法加载" detail={humanError(menu.error)} action="重试" onAction={() => void menu.refetch()} />
     {customerStoreId && <Button label="选择门店" variant="secondary" onPress={chooseStore} />}
@@ -117,11 +117,11 @@ export function Product({ id, storeId, menuStoreId, editLineId }: { id: string; 
   const menu = useMenu({ storeId: menuStoreId });
   const cart = useCart(storeId);
   const product = menu.data?.store.id === storeId ? menu.data.categories.flatMap((category) => category.products).find((item) => item.id === id) : undefined;
-  if (menu.isPending) return <Loading />;
+  if (menu.isPending) return <ScreenSkeleton inset variant="detail" />;
   if (!product) return <Empty title="商品已下架或不可用" />;
   if (editLineId && !cart.ready) return cart.loadFailed
     ? <Empty title="暂时无法恢复购物袋" action="重试" onAction={cart.load} />
-    : <Loading label="正在恢复购物袋…" />;
+    : <ScreenSkeleton inset label="正在恢复购物袋…" variant="menu" />;
   const editing = editLineId ? cart.lines.find((line) => line.id === editLineId && line.storeId === storeId
     && (line.productId ? line.productId === id : product.skus.some((sku) => sku.id === line.skuId))) : undefined;
   if (editLineId && !editing) return <Empty title="购物袋中的商品已变化" action="返回结算" onAction={back} />;

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ToastList } from '@lingdian/console-ui/toast'
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import { setBrowserFavicon } from '@lingdian/common/utils'
 import { onMounted, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
@@ -15,6 +16,7 @@ watchEffect(() => {
 </script>
 
 <template>
-  <RouterView />
+  <RouterView v-if="route.matched.length" />
+  <ContentSkeleton v-else label="正在加载…" class="mx-auto max-w-5xl p-4 sm:p-8" />
   <ToastList :items="notifications.items.value" @dismiss="notifications.dismiss" />
 </template>

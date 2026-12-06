@@ -194,7 +194,8 @@ test("order history sends pagination parameters and maps the page contract", asy
             order_source: "MEITUAN_WAIMAI", pickup_code: "MT-00021", pickup_business_date: "2026-08-23",
             customer_name: "顾客", customer_mobile: "13800000000", delivery_address: null,
             order_type: "PICKUP", status: "PAID", payment_channel: "CASH", total_amount: 18,
-            payable_amount: 18, remark: null, item_count: 2, item_summary: [],
+            payable_amount: 18, remark: null, item_count: 2,
+            item_summary: [{ id: "line-1", name: "拿铁", sku_name: "大杯", quantity: 2, subtotal: 18 }],
             created_at: "2026-08-23T00:00:00.000Z", updated_at: "2026-08-23T00:00:00.000Z",
           }],
           total: 41,
@@ -216,7 +217,7 @@ test("order history sends pagination parameters and maps the page contract", asy
   assert.equal(result.items[0].orderSource, "MEITUAN_WAIMAI");
   assert.equal(result.items[0].pickupCode, "MT-00021");
   assert.equal(result.items[0].pickupBusinessDate, "2026-08-23");
-  assert.deepEqual(result.items[0].productThumbs, []);
+  assert.deepEqual(result.items[0].productSummary, [{ id: "line-1", name: "拿铁", quantity: 2 }]);
 });
 
 test("preserves dine-in orders instead of presenting them as takeaway", async () => {
@@ -301,7 +302,9 @@ test("order detail shows its source and falls back to the complete order number 
   assert.equal(rows.get("备注"), "少放辣椒\n不要餐具");
   assert.equal(rows.has("预计取餐时间"), false);
   assert.match(rows.get("出餐时间") ?? "", /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
-  assert.deepEqual(result.productThumbs, []);
+  assert.deepEqual(result.productSummary, [{ id: "item", name: "拿铁", quantity: 2 }]);
+  assert.equal(result.paidAt, "2026-08-23T00:01:00.000Z");
+  assert.equal(result.paymentRequired, true);
   assert.match(String(request.mock.calls[0][0].url), /customer\/orders\/order-old%2Fwith%3Fquery$/);
 });
 

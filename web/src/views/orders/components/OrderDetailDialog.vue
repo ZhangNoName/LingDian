@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import DataActionButton from '@/components/DataActionButton.vue'
 import { computed, ref, watch } from 'vue'
 import { Badge } from '@lingdian/console-ui/badge'
@@ -7,6 +8,7 @@ import { Button } from '@lingdian/console-ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@lingdian/console-ui/card'
 import { Textarea } from '@lingdian/console-ui/textarea'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@lingdian/console-ui/dialog'
+import ReprintReceipt from './ReprintReceipt.vue'
 import WechatNativePayment from './WechatNativePayment.vue'
 import type { OrderDetail, OrderQuickAction, OrderStatus, OrderStatusAction } from '../types'
 import type { OrderMessageKey } from '../messages'
@@ -94,8 +96,9 @@ watch(() => [props.open, props.order?.id, props.order?.status], () => { confirma
         tabindex="0"
       >
         <div class="grid gap-4 px-4 py-4 sm:px-6">
-          <p v-if="loading" role="status" class="p-6 text-center text-sm text-muted-foreground">{{ t('loading') }}</p><div v-else-if="error" role="alert" class="text-sm"><p>{{ t('detailFailed') }}</p><DataActionButton action="refresh" :label="t('refresh')" class="mt-3" @click="$emit('retry')" /></div>
+          <ContentSkeleton v-if="loading" :label="t('loading')" layout="detail" :count="3" /><div v-else-if="error" role="alert" class="text-sm"><p>{{ t('detailFailed') }}</p><DataActionButton action="refresh" :label="t('refresh')" class="mt-3" @click="$emit('retry')" /></div>
           <template v-else-if="order">
+            <ReprintReceipt v-if="!quickAction && !order.is_deleted && order.store_id" :key="order.id" :order-id="order.id" :store-id="order.store_id" />
             <Card size="sm">
               <CardContent class="grid gap-4 text-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                 <div class="min-w-0">

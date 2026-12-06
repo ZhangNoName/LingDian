@@ -19,7 +19,7 @@ import { MerchantHome } from './merchant';
 import { Orders } from './orders';
 import { RouteScreen, routeTitle } from './route-screen';
 import type { Route } from './routes';
-import { colors, Empty, ErrorLine, Icon, IconButton, layout, ListRow, Loading, Panel, Sheet, type IconName, Button } from './ui';
+import { colors, Empty, ErrorLine, Icon, IconButton, layout, ListRow, ScreenSkeleton, Panel, Sheet, type IconName, Button } from './ui';
 
 type Tab = 'home' | 'work' | 'inbox' | 'account';
 type RouteEntry = { instance: number; page: Route };
@@ -223,10 +223,10 @@ function Shell() {
           brandMark={branding?.hasStoreIcon ? brandIcon : brandLogo}
           openWorkspace={forced || restoring || loggingOut || issue ? undefined : user ? () => setChooseWorkspace(true) : signIn} openStore={store && !route ? () => setChooseStore(true) : undefined}
           openInbox={() => openTab('inbox')} />
-        {restoring ? <Loading label="正在恢复登录…" />
+        {restoring ? <ScreenSkeleton inset label="正在恢复登录…" variant="profile" count={2} />
           : issue ? <Empty title="无法恢复登录" detail={issue} action="重试" onAction={() => void auth.restore()} />
           : forced ? <Password forced />
-          : !storesReady && stores.isPending ? <Loading label="正在加载授权门店…" />
+          : !storesReady && stores.isPending ? <ScreenSkeleton inset label="正在加载授权门店…" />
           : !storesReady ? <Empty title="当前身份暂时没有可用门店" detail={stores.error ? humanError(stores.error) : undefined} action="刷新门店" onAction={() => void stores.refetch()} />
           : <View key={key} style={layout.flex}>
             {workspace === 'user' && user && <CheckoutRecovery visible={!route} />}
@@ -248,7 +248,7 @@ function Shell() {
         {availableWorkspaces(user).map((mode) => <Panel key={mode}><ListRow
           icon={workspaceIcons[mode]} title={workspaceLabel[mode]}
           value={user && mode === workspace ? '当前' : undefined} onPress={() => void changeWorkspace(mode)} /></Panel>)}
-        {switching && <Loading label="正在验证身份…" />}
+        {switching && <ScreenSkeleton label="正在验证身份…" variant="form" count={1} />}
       </Sheet>
       <Sheet visible={chooseStore && !!store} title="选择门店" onClose={() => setChooseStore(false)}>
         {authorizedStores?.map((item) => <Panel key={item.id}><ListRow icon="storefront-outline" title={item.name}

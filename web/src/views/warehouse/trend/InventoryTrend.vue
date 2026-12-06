@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import FilterToggle from '@/components/FilterToggle.vue'
 import { readMerchantViewData } from '@/lib/merchant-view-data'
 import ListToolbar from '@/components/table/ListToolbar.vue'
@@ -292,7 +293,7 @@ onBeforeUnmount(() => {
         <Button v-if="filtersOpen" type="button" variant="ghost" :disabled="loading" @click="resetDraft">{{ t('reset') }}</Button>
       </ListToolbar>
       <p v-if="dirty" role="status" class="text-xs text-amber-800">{{ t('dirty') }}</p>
-      <p v-if="loading" role="status" class="py-8 text-sm text-muted-foreground">{{ t('loading') }}</p>
+      <ContentSkeleton v-if="loading" :label="t('loading')" layout="chart" />
       <div
         v-else-if="failed"
         role="alert"

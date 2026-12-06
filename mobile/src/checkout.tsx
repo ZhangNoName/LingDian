@@ -9,7 +9,7 @@ import { conflictReason, useCheckoutAttempt, useCheckoutSubmission } from './che
 import { useData, useWorkspace } from './context';
 import { localTime, money } from './format';
 import { availableModes, useMenu } from './menu';
-import { Button, Chip, ChipRow, Empty, ErrorLine, Field, layout, ListRow, Loading, Page, Panel, Section } from './ui';
+import { Button, Chip, ChipRow, Empty, ErrorLine, Field, layout, ListRow, ScreenSkeleton, Page, Panel, Section } from './ui';
 
 export function Checkout({ storeId, menuStoreId, recovery, onOrdered }: {
   storeId?: string; menuStoreId?: string; recovery?: true; onOrdered: (id: string) => void;
@@ -40,12 +40,12 @@ export function Checkout({ storeId, menuStoreId, recovery, onOrdered }: {
   const submit = useCheckoutSubmission({ cart, onAddressConflict: () => setAddressSelection(null), onOrdered });
 
   if (!user) return <Empty title="请登录后继续下单" action="登录" onAction={signIn} />;
-  if (pending.isPending) return <Loading label="正在检查待确认订单…" />;
+  if (pending.isPending) return <ScreenSkeleton inset label="正在检查待确认订单…" variant="detail" />;
   if (pending.isError) return <Empty title="暂时无法读取待确认订单" action="重试" onAction={() => void pending.refetch()} />;
   if (recovery && !pending.data) return <Empty title="暂无待确认订单" detail={submit.error ? humanError(submit.error) : undefined} />;
   if (!cart.ready) return cart.loadFailed
     ? <Empty title="暂时无法恢复购物袋" action="重试" onAction={cart.load} />
-    : <Loading label="正在恢复购物袋…" />;
+    : <ScreenSkeleton inset label="正在恢复购物袋…" variant="menu" />;
   if (pending.data) {
     const { createdAt, body, storeName } = pending.data;
     return <Page footer={<Button label="确认提交结果" busy={submit.isPending} onPress={() => submit.mutate(undefined)} />}>
@@ -60,7 +60,7 @@ export function Checkout({ storeId, menuStoreId, recovery, onOrdered }: {
   const error = submit.error && reason !== 'APP_CHECKOUT_ADDRESS_CHANGED' ? humanError(submit.error) : undefined;
   if (!cart.lines.length) return <Empty title="购物袋里还没有商品" detail={error} />;
   if (menu.isError) return <Empty title="暂时无法核对商品与价格" detail={humanError(menu.error)} action="重试" onAction={() => void menu.refetch()} />;
-  if (menu.isPending) return <Loading label="正在核对商品与价格…" />;
+  if (menu.isPending) return <ScreenSkeleton inset label="正在核对商品与价格…" variant="detail" />;
   if (!store || store.id !== storeId || !mode || store.status.toUpperCase() !== 'OPEN') return <Empty title="当前门店暂时无法接单" detail={error} />;
   const available = review.filter((item): item is AvailableLine => 'cents' in item);
   const unavailable = available.length !== review.length;
@@ -94,7 +94,7 @@ export function Checkout({ storeId, menuStoreId, recovery, onOrdered }: {
     {delivery ? <Section title="配送地址" accessory={<Button label="管理地址" variant="plain" onPress={() => go({ type: 'addresses' })} />}>
       <ErrorLine message={addressIssue === 'removed' ? '原收货地址已删除，请重新选择。'
         : addressIssue === 'updated' || reason === 'APP_CHECKOUT_ADDRESS_CHANGED' ? '收货地址已更新，请核对并重新选择。' : undefined} />
-      {addresses.isPending ? <Loading label="正在加载地址…" /> : <>
+      {addresses.isPending ? <ScreenSkeleton label="正在加载地址…" variant="detail" count={1} /> : <>
         <ErrorLine message={addresses.error ? humanError(addresses.error) : undefined} />
         {addresses.isError && <Button label="刷新地址" variant="secondary" onPress={() => void addresses.refetch()} />}
         {addresses.data?.map((item) => <Panel key={item.id}><ListRow title={`${item.recipientName} · ${item.phoneNumber}`}

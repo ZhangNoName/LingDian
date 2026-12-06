@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import { readMerchantViewData } from '@/lib/merchant-view-data'
 import FilterToggle from '@/components/FilterToggle.vue'
 import MerchantDatePicker from '@/components/MerchantDatePicker.vue'
@@ -382,7 +383,7 @@ onBeforeUnmount(() => {
         ><template v-if="applied"> · {{ applied }}</template>
       </p>
       <p v-if="saved" role="status" class="text-sm text-emerald-700">{{ t('saved') }}</p>
-      <p v-if="loading" role="status" class="help py-6 text-center">{{ t('loading') }}</p>
+      <ContentSkeleton v-if="loading" :label="t('loading')" />
       <div v-else-if="failed" role="alert">
         <p>{{ t('failed') }}</p>
         <DataActionButton action="refresh" :label="t('refresh')" @click="load()" />

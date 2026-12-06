@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import TablePagination from '@/components/table/TablePagination.vue'
 import { onBeforeUnmount, ref, watch } from 'vue'
 import type { InventoryItemContract, InventoryPage } from '@lingdian/contracts'
@@ -97,7 +98,7 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <Dialog :open="open" @update:open="close"
-    ><DialogContent class="max-h-[92dvh] max-w-2xl grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] overflow-hidden" :close-label="t('close')" :close-disabled="saving"
+    ><DialogContent class="h-[40rem] max-h-[92dvh] max-w-2xl grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] overflow-hidden" :close-label="t('close')" :close-disabled="saving"
       ><DialogHeader class="min-w-0 pe-10"
         ><DialogTitle>{{ t('new') }}</DialogTitle
         ><DialogDescription>{{ t('createHint') }}</DialogDescription></DialogHeader
@@ -113,7 +114,7 @@ onBeforeUnmount(() => {
                 }}<Input v-model="keyword" type="search" maxlength="120" @keydown.enter.prevent="search" /></label
               ><Button type="button" variant="outline" :disabled="loading" @click="search">{{ t('find') }}</Button>
             </div>
-            <p v-if="loading" role="status" class="help">{{ t('loading') }}</p>
+            <ContentSkeleton v-if="loading" :label="t('loading')" :count="2" />
             <ul v-else class="grid max-h-52 gap-2 overflow-y-auto border p-2">
               <li v-for="item in result?.items" :key="item.id" class="flex items-center justify-between gap-3 text-sm">
                 <span class="min-w-0 break-words"

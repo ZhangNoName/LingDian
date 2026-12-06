@@ -119,7 +119,7 @@ test('each outbox pass recovers expired claims and delivers enabled store/provid
       return { count: input.data.status === 'PROCESSING' && claims === 2 ? 0 : 1 };
     },
   } } as never, {
-    enabledDeploymentProviders: () => ['CASHIER'],
+    enabledRoutes: () => [{ provider: 'CASHIER', enabled: true }],
     adapter: () => ({ deliver: async (event: unknown) => { delivered.push(event); } }),
   } as never, resolver());
   await service.flush();

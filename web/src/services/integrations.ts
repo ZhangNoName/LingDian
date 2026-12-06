@@ -1,4 +1,5 @@
 import type {
+  ConnectStoreIntegrationRequest,
   IntegrationCapabilityContract,
   IntegrationProvider,
   SetIntegrationEnabledRequest,
@@ -34,4 +35,11 @@ export function setStoreIntegrationEnabled(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
+}
+
+export function connectStoreIntegration(storeId: string, provider: IntegrationProvider, body: ConnectStoreIntegrationRequest) {
+  return requestData<IntegrationCapabilityContract>(
+    apiUrl(`/merchant/stores/${encodeURIComponent(storeId)}/integrations/${encodeURIComponent(provider)}/connector`),
+    { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+  )
 }

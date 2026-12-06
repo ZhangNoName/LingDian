@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import DataActionButton from '@/components/DataActionButton.vue'
 import ListToolbar from '@/components/table/ListToolbar.vue'
 import TablePagination from '@/components/table/TablePagination.vue'
@@ -132,7 +133,7 @@ onBeforeUnmount(() => {
     <ListToolbar>
       <DataActionButton action="refresh" :label="t('refresh')" :disabled="disabled || loading" @click="load" />
     </ListToolbar>
-    <p v-if="loading" role="status" class="text-sm text-muted-foreground">{{ t('loading') }}</p>
+    <ContentSkeleton v-if="loading" :label="t('loading')" :count="3" />
     <div v-else-if="failed" role="alert" class="grid justify-items-start gap-2 text-sm text-destructive">
       <p>{{ t('failed') }}</p>
       <DataActionButton action="refresh" :label="t('refresh')" size="icon-sm" :disabled="disabled" @click="load" />

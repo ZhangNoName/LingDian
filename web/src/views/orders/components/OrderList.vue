@@ -28,7 +28,7 @@ const { t, status, source, type, customer, date, money } = useOrderLocale()
       </tr>
     </thead>
     <tbody>
-      <tr v-for="row in orders" :key="row.id" :data-order-id="row.id" class="cursor-pointer" @click="$emit('detail', row.id, $event)">
+      <tr v-for="row in orders" :key="row.id" :data-order-id="row.id">
         <th scope="row" class="font-medium">
           <span class="flex items-center gap-1.5">
             <Badge v-if="row.pickup_code" variant="info">
@@ -61,7 +61,7 @@ const { t, status, source, type, customer, date, money } = useOrderLocale()
     </tbody>
   </Table>
   <ul class="table-scroll divide-y md:hidden" :aria-label="t('list')">
-    <li v-for="row in orders" :key="row.id" :data-order-id="row.id" class="grid min-w-0 cursor-pointer gap-2 p-4 text-sm hover:bg-accent/50" @click="$emit('detail', row.id, $event)">
+    <li v-for="row in orders" :key="row.id" :data-order-id="row.id" class="grid min-w-0 gap-2 p-4 text-sm">
       <div class="flex flex-wrap items-start justify-between gap-2">
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-1.5">

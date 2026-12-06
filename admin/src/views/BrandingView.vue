@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import { BRANDING_IMAGE_MAX_BYTES, BRANDING_IMAGE_TYPES, BRANDING_NAME_MAX_LENGTH } from '@lingdian/contracts'
 import { Alert } from '@lingdian/console-ui/alert'
 import { BrandingImageField } from '@lingdian/console-ui/branding'
@@ -21,6 +22,9 @@ const error = ref('')
 const dirty = computed(() => name.value.trim() !== (platformBranding.value?.name ?? '')
   || logo.value !== undefined || icon.value !== undefined)
 const imageField = {
+  chooseLabel: '选择图片',
+  replaceLabel: '更换图片',
+  unavailableLabel: '图片无法读取',
   accept: BRANDING_IMAGE_TYPES,
   maxBytes: BRANDING_IMAGE_MAX_BYTES,
   hint: 'PNG、JPG 或 WebP，最大 3 MB。',
@@ -75,7 +79,7 @@ onMounted(load)
   <div class="page-stack">
     <PageHeader title="品牌配置" />
     <Card class="w-full max-w-xl gap-4 p-4 sm:p-6">
-      <p v-if="loading" role="status" class="text-sm text-muted-foreground">正在读取品牌配置…</p>
+      <ContentSkeleton v-if="loading" label="正在读取品牌配置…" layout="form" :count="3" />
       <PageError v-else-if="!ready" :message="error" @retry="load" />
       <form v-else class="grid min-w-0 gap-5" @submit.prevent="save">
         <Alert v-if="error" role="alert">{{ error }}</Alert>

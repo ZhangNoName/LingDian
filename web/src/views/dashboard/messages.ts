@@ -1,5 +1,5 @@
 export const zh = {
-  filters: '日期筛选',
+  filters: '日期筛选', dateRange: '日期范围',
   reset: '重置',
   title: '经营概览', from: '开始日期', to: '结束日期', today: '今天', week: '近 7 天', month: '近 30 天', apply: '查询', refresh: '刷新', language: '语言',
   period: '下单期间', generated: '快照时间', timeZone: '日期时区', export: '导出汇总快照 · CSV', dirty: '日期已更改，请查询后查看和导出。', loading: '正在加载经营数据…', failure: '经营数据加载失败，请重试。', invalid: '请选择有效日期范围，跨度不超过 366 天。', tooLarge: '汇总数量超出安全精度范围，请缩小日期范围。',
@@ -10,7 +10,7 @@ export const zh = {
 } as const
 export type Key = keyof typeof zh
 export const en: Record<Key, string> = {
-  filters: 'Date filters',
+  filters: 'Date filters', dateRange: 'Date range',
   reset: 'Reset',
   title: 'Business overview', from: 'Start date', to: 'End date', today: 'Today', week: 'Last 7 days', month: 'Last 30 days', apply: 'Apply', refresh: 'Refresh', language: 'Language',
   period: 'Orders placed during', generated: 'Snapshot time', timeZone: 'Date timezone', export: 'Export summary snapshot · CSV', dirty: 'Dates have changed. Apply them before viewing or exporting.', loading: 'Loading business data…', failure: 'Could not load business data. Please retry.', invalid: 'Choose a valid date range of up to 366 days.', tooLarge: 'Totals exceed safe precision. Narrow the date range.',

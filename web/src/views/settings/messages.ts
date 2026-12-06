@@ -1,5 +1,10 @@
 import { useLocale } from '@/i18n/locale'
 const zh = {
+  connect: '接入', editConnector: '修改连接', endpoint: '连接器 HTTPS 地址', signingSecret: '签名密钥',
+  secretHint: '输入连接器提供的密钥（至少 32 个字符）', cancel: '取消',
+  verifyConnect: '验证并启用', connecting: '正在验证…',
+  connectDescription: '连接成功后，将向此地址推送本门店的新订单，包括顾客联系方式和配送地址。',
+  connectFailed: '连接未确认。请检查公网 HTTPS 地址和密钥，确认连接器支持测试事件后重试。',
   notAvailable: '未接入',
   account: '账号与偏好',
   nickname: '设置昵称',
@@ -26,6 +31,11 @@ const zh = {
 } as const
 export type SettingsKey = keyof typeof zh
 const en: Record<SettingsKey, string> = {
+  connect: 'Connect', editConnector: 'Edit connection', endpoint: 'Connector HTTPS URL', signingSecret: 'Signing secret',
+  secretHint: 'Enter the connector secret (at least 32 characters)', cancel: 'Cancel',
+  verifyConnect: 'Verify and enable', connecting: 'Verifying…',
+  connectDescription: 'Once connected, new orders from this store will be sent to this URL, including customer contact and delivery details.',
+  connectFailed: 'Connection unconfirmed. Check the public HTTPS URL, secret and support for test events, then retry.',
   notAvailable: 'Not set up',
   account: 'Account & preferences',
   nickname: 'Nickname',

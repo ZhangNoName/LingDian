@@ -3,9 +3,10 @@ import { computed, ref, watch } from 'vue'
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationNext, PaginationPrevious } from '@lingdian/console-ui/pagination'
 import { Input } from '@lingdian/console-ui/input'
 import { SelectField } from '@lingdian/console-ui/select'
+import { Skeleton } from '@lingdian/console-ui/skeleton'
 import type { SchemaPagination } from './types'
 
-const props = defineProps<{ pagination: SchemaPagination }>()
+const props = defineProps<{ pagination: SchemaPagination; loading?: boolean }>()
 const emit = defineEmits<{ 'page-change': [page: number]; 'page-size-change': [pageSize: number] }>()
 const pageCount = computed(() => Math.max(1, Math.ceil(props.pagination.total / props.pagination.pageSize)))
 const pageSizes = computed(() => (props.pagination.pageSizes ?? [10, 20, 50, 100])
@@ -21,7 +22,8 @@ function changePage(value: number) {
 
 <template>
   <Pagination :page="pagination.page" :total="pagination.total" :items-per-page="pagination.pageSize" show-edges :sibling-count="2" @update:page="changePage" class="flex flex-wrap items-center justify-end gap-2 text-sm" aria-label="分页">
-    <span>共 {{ pagination.total }} 条</span>
+    <Skeleton v-if="loading" class="h-3.5 w-12" />
+    <span v-else>共 {{ pagination.total }} 条</span>
     <SelectField
       :model-value="pagination.pageSize"
       aria-label="每页条数"

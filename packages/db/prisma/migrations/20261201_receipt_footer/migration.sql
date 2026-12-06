@@ -1,0 +1,1 @@
+ALTER TABLE `stores` ADD COLUMN `receiptFooter` VARCHAR(200) NULL;

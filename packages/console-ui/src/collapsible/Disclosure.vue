@@ -15,7 +15,7 @@ const open = defineModel<boolean>('open', { default: false })
       <Button
         type="button"
         variant="ghost"
-        :class="cn('h-auto min-h-8 w-full justify-between gap-2 whitespace-normal px-0 text-start text-inherit hover:bg-transparent', triggerClass)"
+        :class="cn('h-auto min-h-8 w-full justify-between gap-2 whitespace-normal px-0 text-start text-inherit hover:bg-accent/50', triggerClass)"
       >
         <span class="min-w-0 break-words"><slot name="label" /></span>
         <ChevronDownIcon aria-hidden="true" class="size-4 shrink-0 transition-transform" :class="{ 'rotate-180': open }" />

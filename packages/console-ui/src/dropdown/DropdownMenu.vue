@@ -24,7 +24,7 @@ const emit = defineEmits<{ select: [value: string] }>()
           <DropdownMenuSeparator v-if="item.divided" class="-mx-1 my-1 h-px bg-border" />
           <DropdownMenuItem
             data-slot="dropdown-menu-item"
-            class="relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground"
+            class="relative flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground"
             @select="emit('select', item.value)"
           >
             {{ item.label }}

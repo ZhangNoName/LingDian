@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import DataActionButton from '@/components/DataActionButton.vue'
 import { computed, onBeforeUnmount, ref, watch, useId } from 'vue'
 import type { InventoryAlertRecord } from '@lingdian/contracts'
@@ -125,7 +126,7 @@ onBeforeUnmount(() => {
 <template>
   <Dialog open @update:open="close"
     ><DialogContent
-      class="max-h-[90dvh] max-w-xl grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
+      class="h-[40rem] max-h-[90dvh] max-w-xl grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
       :close-label="t('close')"
       :close-disabled="saving"
       @escape-key-down="saving && $event.preventDefault()"
@@ -136,7 +137,7 @@ onBeforeUnmount(() => {
         ><DialogDescription>{{ t('snapshot') }}</DialogDescription></DialogHeader
       >
       <DialogBody>
-        <p v-if="loading" role="status" class="text-sm text-muted-foreground">{{ t('loading') }}</p>
+        <ContentSkeleton v-if="loading" :label="t('loading')" layout="detail" :count="2" />
         <div v-else-if="failed" role="alert" class="grid justify-items-start gap-3 text-sm text-destructive">
           <p>{{ t('detailFailure') }}</p>
           <DataActionButton action="refresh" :label="t('readLatest')" @click="load(true)" />

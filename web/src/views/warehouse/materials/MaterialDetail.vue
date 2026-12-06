@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import { Disclosure } from '@lingdian/console-ui/collapsible'
 import DataActionButton from '@/components/DataActionButton.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -132,7 +133,7 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <Dialog :open="mode === 'DETAIL'" @update:open="!$event && close()"
-    ><DialogContent class="max-h-[90dvh] max-w-2xl grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden" :close-label="mt('close')"
+    ><DialogContent class="h-[40rem] max-h-[90dvh] max-w-2xl grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden" :close-label="mt('close')"
       ><DialogHeader class="min-w-0 pe-10"
         ><DialogTitle>{{ row?.name ?? mt('detail') }}</DialogTitle
         ><DialogDescription
@@ -141,7 +142,7 @@ onBeforeUnmount(() => {
         ></DialogHeader
       >
       <DialogBody>
-        <p v-if="loading" role="status" class="text-sm text-muted-foreground">{{ t('loading') }}</p>
+        <ContentSkeleton v-if="loading" :label="t('loading')" layout="detail" :count="3" />
         <div v-else-if="failed" role="alert" class="grid justify-items-start gap-3 text-sm text-destructive">
           <p>{{ mt('failure') }}</p>
           <DataActionButton action="refresh" :label="mt('read')" @click="load(true)" />

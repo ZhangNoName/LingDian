@@ -63,7 +63,7 @@ export function MerchantHome() {
           key={JSON.stringify([item.productId, item.skuId, item.productName, item.skuName])} title={item.productName}
           detail={[item.skuName, `${item.orderCount} 单`].filter(Boolean).join(' · ')}
           value={`${item.quantity} 份`} />)}</Panel></Section>}
-      </> : <DataState pending={dashboard.isPending} error={dashboard.error} reload={() => void dashboard.refetch()} />}
+      </> : <DataState inset={false} variant="metrics" pending={dashboard.isPending} error={dashboard.error} reload={() => void dashboard.refetch()} />}
     </Section>
     <OperationGroup title="商品与菜单" items={goods} />
     <OperationGroup title="库存管理" items={materials} />
@@ -136,7 +136,7 @@ export function StoreSettings() {
   const query = useData<{
     name: string; status: string; businessHours: string | null; dineInEnabled: boolean; takeoutEnabled: boolean; pickupEnabled: boolean;
   }>(endpoint('/stores/current', { storeId: store?.id }), !!store?.id);
-  if (!query.data) return <DataState pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
+  if (!query.data) return <DataState variant="detail" pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
   const detail = query.data;
   return <Page>
     <Text style={layout.heading}>{detail.name}</Text>
@@ -196,7 +196,7 @@ export function Hold({ id }: { id: string }) {
       void client.invalidateQueries({ queryKey: [api.key] });
     },
   });
-  if (!detail.data) return <DataState pending={detail.isPending} error={detail.error} reload={() => void detail.refetch()} />;
+  if (!detail.data) return <DataState variant="detail" pending={detail.isPending} error={detail.error} reload={() => void detail.refetch()} />;
   const { order, materials, total, pageSize } = detail.data;
   return <Page>
     <Section title="库存占用"><Panel>

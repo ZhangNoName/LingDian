@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton, Skeleton } from '@lingdian/console-ui/skeleton'
 import { Disclosure } from '@lingdian/console-ui/collapsible'
 import DataActionButton from '@/components/DataActionButton.vue'
 import TablePagination from '@/components/table/TablePagination.vue'
@@ -123,15 +124,16 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <Dialog :open="!!id" @update:open="close">
-    <DialogContent class="max-h-[92dvh] max-w-3xl grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden" :close-label="t('close')" :close-disabled="saving">
+    <DialogContent class="h-[42rem] max-h-[92dvh] max-w-3xl grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden" :close-label="t('close')" :close-disabled="saving">
       <DialogHeader class="min-w-0 pe-10">
         <DialogTitle>{{ order?.orderNo || t('details') }}</DialogTitle>
-        <DialogDescription>
-          {{ order ? `${order.supplierCode} · ${order.supplierName}` : t('loading') }}
+        <DialogDescription as="div">
+          <template v-if="order">{{ order.supplierCode }} · {{ order.supplierName }}</template>
+          <Skeleton v-else-if="loading" class="h-3 w-36" />
         </DialogDescription>
       </DialogHeader>
       <DialogBody>
-        <p v-if="loading" role="status" class="help">{{ t('loading') }}</p>
+        <ContentSkeleton v-if="loading" :label="t('loading')" layout="detail" :count="3" />
         <div v-else-if="loadError" role="alert">
           <p>{{ t('failed') }}</p>
           <DataActionButton action="refresh" :label="t('refresh')" @click="load" />

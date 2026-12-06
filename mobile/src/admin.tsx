@@ -49,7 +49,7 @@ export function AccountRecord({ id }: { id: string }) {
   const detail = useData<PlatformUserSummary>(`${path}/${encodeURIComponent(id)}`);
   const stores = useData<Array<{ id: string; name: string }>>(`${path}/options/stores`, !!detail.data?.storeIds.length);
   const record = detail.data;
-  if (!record) return <DataState pending={detail.isPending} error={detail.error} reload={() => void detail.refetch()} />;
+  if (!record) return <DataState variant="detail" pending={detail.isPending} error={detail.error} reload={() => void detail.refetch()} />;
   const canManage = user?.userId !== id && maxRank(user?.roles ?? []) > maxRank(record.roles);
   return <Page>
     <Text style={layout.heading}>{userName(record)}</Text>
@@ -75,7 +75,7 @@ export function AccountEditor({ route }: { route: AccountFormRoute }) {
   const { action } = route;
   const id = route.action === 'create' ? undefined : route.id;
   const detail = useData<PlatformUserSummary>(`${path}/${encodeURIComponent(id ?? '')}`, !!id);
-  if (id && !detail.data) return <DataState pending={detail.isPending} error={detail.error} reload={() => void detail.refetch()} />;
+  if (id && !detail.data) return <DataState variant="form" pending={detail.isPending} error={detail.error} reload={() => void detail.refetch()} />;
   return <AccountFields action={action} record={detail.data} />;
 }
 
@@ -164,7 +164,7 @@ export function SystemLogRecordView({ id }: { id: string }) {
   const allowed = !!user?.roles.includes('SUPER_ADMIN');
   const query = useData<SystemLogRecord>(`/admin/system-logs/${encodeURIComponent(id)}`, allowed);
   if (!allowed) return <Empty title="需要超级管理员权限" />;
-  if (!query.data) return <DataState pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
+  if (!query.data) return <DataState variant="detail" pending={query.isPending} error={query.error} reload={() => void query.refetch()} />;
   return <Page>
     <Section title="系统告警"><LogDetails record={query.data} /></Section>
     <Button label="查看系统日志" variant="secondary" onPress={() => go({ type: 'collection', name: 'logs' })} />

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton, Skeleton } from '@lingdian/console-ui/skeleton'
 import { readMerchantViewData } from '@/lib/merchant-view-data'
 import FilterToggle from '@/components/FilterToggle.vue'
 import ListToolbar from '@/components/table/ListToolbar.vue'
@@ -187,7 +188,7 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <section ref="productList" tabindex="-1" class="grid min-w-0 gap-4" :lang="locale">
-    <SummaryMetrics :metrics="metrics" :more-label="t('moreMetrics')" desktop-columns="lg:grid-cols-5" />
+    <SummaryMetrics :metrics="metrics" :more-label="t('moreMetrics')" :loading="loading" desktop-columns="lg:grid-cols-5" />
     <Card class="min-w-0 gap-0 p-0">
       <form
         id="product-filters"
@@ -224,7 +225,7 @@ onBeforeUnmount(() => {
       </ListToolbar>
       <p v-if="saved" role="status" class="px-4 pt-3 text-sm text-emerald-700">{{ t('saved') }}</p>
       <p v-if="dirty" role="status" class="px-4 pt-3 text-sm text-amber-800">{{ t('dirty') }}</p>
-      <p v-if="loading" role="status" class="p-8 text-center text-sm text-muted-foreground">{{ t('loading') }}</p>
+      <ContentSkeleton v-if="loading" :label="t('loading')" class="m-4" />
       <div v-else-if="loadError" role="alert" class="p-8 text-sm">
         <p>{{ t('loadFailed') }}</p>
         <DataActionButton action="refresh" :label="t('refresh')" class="mt-3" @click="load()" />
@@ -295,7 +296,8 @@ onBeforeUnmount(() => {
         v-if="!loadError"
         class="flex flex-wrap items-center justify-between gap-3 border-t p-4 text-sm text-muted-foreground md:border-t-0"
       >
-        <span>{{ total }} {{ t('records') }}</span>
+        <Skeleton v-if="loading" class="h-3.5 w-12" />
+        <span v-else>{{ total }} {{ t('records') }}</span>
         <div class="flex gap-2">
           <TablePagination
             :page-size="state.pageSize"

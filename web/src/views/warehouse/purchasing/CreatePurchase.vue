@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import MerchantDatePicker from '@/components/MerchantDatePicker.vue'
 import { onBeforeUnmount, ref, watch } from 'vue'
 import type { InventoryItemContract, SupplierRecord, ReplenishmentRow } from '@lingdian/contracts'
@@ -221,7 +222,7 @@ onBeforeUnmount(() => {
               </Button>
             </div>
             <p class="help">{{ t('lookupHint') }}</p>
-            <p v-if="finding" role="status" class="help">{{ t('loading') }}</p>
+            <ContentSkeleton v-if="finding" :label="t('loading')" :count="2" />
             <div v-for="line in lines" :key="line.item.id" class="grid gap-3 border p-3 sm:grid-cols-2">
               <div class="flex items-center justify-between gap-3 sm:col-span-2">
                 <p class="break-words text-sm font-medium">

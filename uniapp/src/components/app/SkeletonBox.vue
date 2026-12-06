@@ -44,6 +44,10 @@ withDefaults(
   animation: shimmer 1.6s ease-in-out infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .shimmer { animation: none; }
+}
+
 @keyframes shimmer {
   0% {
     background-position: 120% 0;

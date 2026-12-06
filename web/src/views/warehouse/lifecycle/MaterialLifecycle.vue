@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import DataActionButton from '@/components/DataActionButton.vue'
 import { Disclosure } from '@lingdian/console-ui/collapsible'
 import { computed, onBeforeUnmount, ref, watch, useId } from 'vue'
@@ -116,7 +117,7 @@ onBeforeUnmount(() => {
 <template>
   <Dialog :open="!!item && !inspecting" @update:open="close"
     ><DialogContent
-      class="max-h-[90dvh] max-w-lg grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
+      class="h-[32rem] max-h-[90dvh] max-w-lg grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
       :close-label="t('close')"
       :close-disabled="busy"
       @escape-key-down="busy && $event.preventDefault()"
@@ -129,7 +130,8 @@ onBeforeUnmount(() => {
         <p class="text-sm leading-6 text-muted-foreground">
           {{ t(desired ? 'restoreHint' : 'archiveHint') }}
         </p>
-        <dl v-if="current" class="grid grid-cols-2 gap-3 border p-3 text-sm">
+        <ContentSkeleton v-if="reading" :label="t('reading')" layout="detail" :count="1" />
+        <dl v-else-if="current" class="grid grid-cols-2 gap-3 border p-3 text-sm">
           <div>
             <dt class="text-xs text-muted-foreground">{{ t('quantity') }}</dt>
             <dd class="mt-1 break-words tabular-nums">

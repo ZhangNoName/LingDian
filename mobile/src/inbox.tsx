@@ -7,7 +7,7 @@ import { useApi, useScreenActive, useWorkspace } from './context';
 import { localTime } from './format';
 import { compareUnread, retainInboxReads, updateCachedInboxRead, type InboxFeed, type ReadSelection } from './inbox-state';
 import { ordersPath, statusText } from './order-presentation';
-import { Button, colors, Empty, layout, ListRow, Loading, Panel } from './ui';
+import { Button, colors, Empty, layout, ListRow, ScreenSkeleton, Panel } from './ui';
 
 export function useInboxUnread({ key, enabled, visible, call, show }: {
   key: string; enabled: boolean; visible: boolean;
@@ -105,10 +105,10 @@ export function Inbox({ unread }: { unread?: InboxUnreadStatus }) {
           }
         }} />
     </Panel>}
-    ListEmptyComponent={query.isPending ? <Loading /> : query.isError
+    ListEmptyComponent={query.isPending ? <ScreenSkeleton /> : query.isError
       ? <Empty title="消息暂时无法加载" detail={humanError(query.error)} action="重试" onAction={() => void query.refetch()} />
       : <Empty title="暂时没有消息" icon="notifications-outline" />}
-    ListFooterComponent={query.isFetchingNextPage ? <Loading label="加载更多…" /> : query.isFetchNextPageError
+    ListFooterComponent={query.isFetchingNextPage ? <ScreenSkeleton label="加载更多…" count={1} /> : query.isFetchNextPageError
       ? <Button label="重新加载更多" variant="secondary" onPress={() => void query.fetchNextPage()} /> : null} />;
 }
 

@@ -74,7 +74,7 @@ function PeriodReport({ type, id }: { type: string; id?: string }) {
     {query.isRefetchError && <ErrorLine message="刷新失败，当前显示上次加载的数据。" />}
   </View>;
 
-  if (!query.data) return <Page>{header}<DataState pending={query.isPending} error={query.error} reload={() => void query.refetch()} /></Page>;
+  if (!query.data) return <Page>{header}<DataState inset={false} variant="metrics" pending={query.isPending} error={query.error} reload={() => void query.refetch()} /></Page>;
   const data = query.data;
 
   if ('days' in data) return <ReportList header={<View style={layout.stack}>
@@ -167,7 +167,7 @@ function Replenishment() {
     {(applied.item || applied.keyword) && <Text style={layout.body}>{[applied.item?.label, applied.keyword].filter(Boolean).join(' · ')}</Text>}
     <ErrorLine message={query.isRefetchError ? humanError(query.error) : undefined} />
   </View>;
-  if (!query.data) return <Page>{header}<DataState pending={query.isPending} error={query.error} reload={() => void query.refetch()} /></Page>;
+  if (!query.data) return <Page>{header}<DataState inset={false} pending={query.isPending} error={query.error} reload={() => void query.refetch()} /></Page>;
   const data = query.data;
   const focused = focusedId ? data.rows.find((row) => row.id === focusedId) : undefined;
   const closeSheet = () => setFocusedId(undefined);

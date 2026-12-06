@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
 import { readMerchantViewData } from '@/lib/merchant-view-data'
 import FilterToggle from '@/components/FilterToggle.vue'
 import ListToolbar from '@/components/table/ListToolbar.vue'
@@ -192,7 +193,7 @@ onBeforeUnmount(() => {
         >{{ t('clearFocus') }}</Button
       >
     </div>
-    <p v-if="loading" role="status" class="help py-6 text-center">{{ t('loading') }}</p>
+    <ContentSkeleton v-if="loading" :label="t('loading')" />
     <div v-else-if="error" role="alert">
       <p class="error">{{ t(error) }}</p>
       <DataActionButton action="refresh" :label="t('refresh')" @click="load()" />
