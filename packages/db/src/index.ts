@@ -54,4 +54,4 @@ export {
   createMariaDbConnectionConfig,
   type MariaDbConnectionConfigOptions,
 } from './connection-options';
-export { isLocalPreviewConnection, PREVIEW_DATABASE_NAME, targetsPreviewDatabase } from './preview-database';
+export { isLocalPreviewConnection, isNativePreviewConnection, PREVIEW_DATABASE_NAME, targetsPreviewDatabase } from './preview-database';

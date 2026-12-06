@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { createMariaDbConnectionConfig } from '@lingdian/db';
+import { createMariaDbConnectionConfig, isLocalPreviewConnection, isNativePreviewConnection } from '@lingdian/db';
 
 test('database connection config preserves local MySQL authentication options', () => {
   const config = createMariaDbConnectionConfig(
@@ -17,6 +17,18 @@ test('database connection config preserves local MySQL authentication options', 
   assert.equal(config.database, 'lingdian');
   assert.equal(config.allowPublicKeyRetrieval, true);
   assert.equal(config.ssl, undefined);
+});
+
+test('native preview and local development require their own port on the preview database', () => {
+  const tunnel = 'mysql://user:password@127.0.0.1:43306/lingdian_cf_preview';
+  const direct = 'mysql://user:password@127.0.0.1:3306/lingdian_cf_preview';
+  assert.equal(isLocalPreviewConnection(tunnel), true);
+  assert.equal(isLocalPreviewConnection(direct), false);
+  assert.equal(isNativePreviewConnection(tunnel), false);
+  assert.equal(isNativePreviewConnection(direct), true);
+  assert.equal(isNativePreviewConnection(direct.replace(':3306', '')), true);
+  assert.equal(isNativePreviewConnection(direct.replace('lingdian_cf_preview', 'lingdian')), false);
+  assert.equal(isNativePreviewConnection(direct.replace('127.0.0.1', 'db')), false);
 });
 
 test('external database config loads its CA and enforces certificate and hostname verification', () => {
