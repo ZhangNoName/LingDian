@@ -172,7 +172,6 @@ onBeforeUnmount(() => { sequence++ })
       <Button type="submit" form="inventory-activity-filters" variant="outline" :disabled="loading">{{ t('apply') }}</Button>
       <Button type="button" variant="ghost" :disabled="loading" @click="reset">{{ t('reset') }}</Button>
     </ListToolbar>
-    <p v-if="dirty" role="status" class="border-b px-4 py-2 text-xs text-amber-800">{{ t('unapplied') }}</p>
     <div v-if="state.itemId" class="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-sm">
       <span>{{ mode === 'report' ? report?.rows[0]?.name : history?.items[0]?.itemName }}</span>
       <Button variant="ghost" size="sm" @click="navigate({ ...state, itemId: '', page: 1 })">{{ t('allRecords') }}</Button>

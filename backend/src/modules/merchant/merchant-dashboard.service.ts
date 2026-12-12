@@ -5,7 +5,7 @@ import type { AuthenticatedUser } from '../../common/auth/authenticated-user.typ
 import { PrismaService } from '../../prisma/prisma.service';
 import { MerchantStoreScope } from './merchant-store-scope';
 import { DashboardQueryDto, dashboardPeriod } from './dto/dashboard-query.dto';
-const paidStatuses: OrderStatus[] = ['PAID', 'PREPARING', 'READY', 'COMPLETED'];
+import { paidOrderCondition, paidStatuses } from './merchant-sales';
 type TopItem = { productId: string; skuId: string | null; productName: string; skuName: string | null; quantity: bigint | number; orderCount: bigint | number };
 @Injectable()
 export class MerchantDashboardService {
@@ -31,7 +31,7 @@ export class MerchantDashboardService {
         SELECT i.productId, i.skuId, i.productName, i.skuName, SUM(i.quantity) AS quantity, COUNT(DISTINCT i.orderId) AS orderCount
         FROM order_items i JOIN orders o ON o.id = i.orderId
         WHERE o.storeId = ${storeId} AND o.isDeleted = false AND o.createdAt >= ${start} AND o.createdAt < ${end}
-          AND o.paymentRequired = true AND o.status IN (${Prisma.join(paidStatuses)})
+          AND ${paidOrderCondition}
         GROUP BY i.productId, i.skuId, i.productName, i.skuName
         ORDER BY quantity DESC, orderCount DESC, i.productId ASC, i.skuId ASC, i.productName ASC, i.skuName ASC LIMIT 10
       `);

@@ -5,6 +5,7 @@ import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueInspector from 'vite-plugin-vue-inspector'
 import { holdOptionInspector, vueInspectorOptions } from '../packages/console-ui/dev/vue-inspector'
+import { chartChunks } from '../packages/console-ui/dev/chart-chunks'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -33,6 +34,7 @@ function bundleSizeBudget(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
+  build: { rolldownOptions: { output: { codeSplitting: chartChunks } } },
   publicDir: path.resolve(__dirname, "../packages/icons/public"),
   plugins: [
     vue(),

@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
-import { createMariaDbConnectionConfig, PrismaClient } from '@lingdian/db';
-import { bootstrapAccounts, seedLocalMerchant } from './auth-bootstrap.lib.mjs';
+import { createMariaDbConnectionConfig, isLocalPreviewConnection, PREVIEW_DATABASE_NAME, PrismaClient } from '@lingdian/db';
+import { bootstrapAccounts, bootstrapFirstAdministrator, seedLocalMerchant } from './auth-bootstrap.lib.mjs';
 
 const databaseUrl = process.env.DATABASE_URL;
 
@@ -16,13 +16,23 @@ const prisma = new PrismaClient({
 
 async function main() {
   const options = { prisma, env: process.env };
-  if (process.argv.includes('--local-merchant')) {
+  const args = process.argv.slice(2);
+  if (args.length === 1 && args[0] === '--first-administrator') {
+    if (isLocalPreviewConnection(databaseUrl)) {
+      const [row] = await prisma.$queryRaw`SELECT DATABASE() AS name`;
+      if (row?.name !== PREVIEW_DATABASE_NAME) throw new Error('Unexpected preview database.');
+    }
+    await bootstrapFirstAdministrator(options);
+    console.log('First platform administrator created. A password change is required at sign-in.');
+  } else if (args.length === 1 && args[0] === '--local-merchant') {
     const outcome = await seedLocalMerchant(options);
     if (outcome === 'occupied') throw new Error('The default merchant username is already in use by another account.');
     console.log(`Default merchant ${outcome}.`);
-  } else {
+  } else if (!args.length) {
     const result = await bootstrapAccounts(options);
     console.log(`Bootstrap accounts ready: super administrator ${bootstrapAction(result.admin)}, merchant ${bootstrapAction(result.merchant)}.`);
+  } else {
+    throw new Error('Unknown account initialization mode.');
   }
 }
 
@@ -39,6 +49,9 @@ function bootstrapAction(result) {
 }
 
 function safeErrorMessage(error) {
+  if (process.argv.includes('--first-administrator') && error?.code) {
+    return 'First administrator initialization failed. Check database connectivity and account availability.';
+  }
   const message = error instanceof Error ? error.message : 'Bootstrap account initialization failed.';
   return [databaseUrl]
     .reduce((sanitized, secret) => sanitized.split(secret).join('[DATABASE_URL]'), message);

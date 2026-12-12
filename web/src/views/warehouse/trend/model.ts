@@ -1,5 +1,3 @@
-import { scaleLinear } from 'd3-scale'
-import { line } from 'd3-shape'
 import type { InventoryDailyTrend, InventoryTrendDay } from '@lingdian/contracts'
 export const trendNumbers = [
   'opening',
@@ -91,45 +89,4 @@ export function selectedDay(days: InventoryTrendDay[], date: string) {
   if (selected >= 0) return selected
   for (let index = days.length - 1; index >= 0; index--) if (days[index]!.state === 'RECORDED') return index
   return Math.max(0, days.length - 1)
-}
-export function trendGeometry(days: InventoryTrendDay[], rawWidth: number) {
-  const width = Math.max(200, rawWidth),
-    height = width < 480 ? 190 : 220,
-    left = width < 480 ? 48 : 58,
-    right = width - 18,
-    top = 12,
-    bottom = height - 30
-  const maximum = Math.max(1, ...days.flatMap((day) => [day.closing ?? 0, day.availableClosing ?? 0]))
-  const y = scaleLinear().domain([0, maximum]).nice(4).range([bottom, top]),
-    scaleX = scaleLinear()
-      .domain([0, Math.max(1, days.length - 1)])
-      .range([left, right])
-  const x = (index: number) => (days.length === 1 ? (left + right) / 2 : scaleX(index))
-  const path = (key: 'closing' | 'availableClosing') =>
-    line<InventoryTrendDay>()
-      .defined((day) => day.state === 'RECORDED')
-      .x((_day, index) => x(index))
-      .y((day) => y(day[key]!))(days) ?? ''
-  const tickCount = Math.min(days.length, width < 480 ? 2 : 4)
-  const ticks = Array.from(
-    new Set(
-      Array.from({ length: tickCount }, (_, index) =>
-        Math.round((index * (days.length - 1)) / Math.max(1, tickCount - 1)),
-      ),
-    ),
-  )
-  return {
-    width,
-    height,
-    left,
-    right,
-    top,
-    bottom,
-    x,
-    y,
-    ticks,
-    yTicks: y.ticks(width < 480 ? 3 : 4),
-    onHand: path('closing'),
-    available: path('availableClosing'),
-  }
 }

@@ -4,12 +4,13 @@ import { IdentityProvider, Prisma, UserRole, UserStatus } from '@lingdian/db';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { AuthenticatedUser } from '../../common/auth/authenticated-user.type';
 import { AdminUserPolicy } from './admin-user-policy';
+import { contactNumber, isAdministrator, newAdminContact, phoneFilters, updateContact } from './admin-contact';
 import { PasswordService } from '../auth/password.service';
 import { normalizeChinesePhone } from '../auth/phone';
 import { StoreContextResolver } from '../stores/store-context.resolver';
 
 const userInclude = {
-  identities: { select: { provider: true, accountName: true, phoneE164: true } },
+  identities: { select: { provider: true, subject: true, accountName: true, phoneE164: true } },
   roles: { select: { role: true, scopeType: true, scopeId: true, status: true } },
 } satisfies Prisma.UserInclude;
 
@@ -76,11 +77,14 @@ export class AdminUsersService {
 
     await this.prisma.$transaction(async (tx) => {
       await assertStoresExist(tx, roles, storeIds);
+      const contact = roles.some(isAdministrator)
+        ? await newAdminContact(tx, phone)
+        : { provider: 'PHONE' as const, subject: phone, phoneE164: phone, verifiedAt: new Date() };
       const created = await tx.user.create({ data: {
         nickname: input.nickname?.trim() || null,
         identities: { create: [
           { provider: 'ACCOUNT', subject: username, accountName: username, passwordCredential: { create: { passwordHash } } },
-          { provider: 'PHONE', subject: phone, phoneE164: phone, verifiedAt: new Date() },
+          contact,
         ] },
         roles: { create: roleAssignments(roles, storeIds) },
       } });
@@ -94,7 +98,7 @@ export class AdminUsersService {
       const target = await tx.user.findUnique({ where: { id: userId }, include: { roles: true, identities: true } });
       if (!target) throw new NotFoundException('User not found.');
       const currentRoles = target.roles.filter((role) => role.status === 'ACTIVE').map((role) => role.role as AuthRole);
-      const requestedRoles = input.roles ? normalizeRoles(input.roles) : currentRoles;
+      const requestedRoles = input.roles ? normalizeRoles(input.roles, currentRoles) : currentRoles;
       const requestedStoreIds = input.storeIds ? normalizeStoreIds(input.storeIds) : target.roles.filter((role) => role.role === 'MERCHANT' && role.scopeType === 'STORE' && role.status === 'ACTIVE').map((role) => role.scopeId);
       const storeIds = requestedRoles.includes('MERCHANT')
         ? this.stores.resolveStoreIds(requestedStoreIds)
@@ -104,7 +108,6 @@ export class AdminUsersService {
       await assertStoresExist(tx, requestedRoles, storeIds);
 
       const account = target.identities.find((identity) => identity.provider === 'ACCOUNT');
-      const phone = target.identities.find((identity) => identity.provider === 'PHONE');
       const username = input.username == null ? undefined : normalizeAccountName(input.username);
       const hasPassword = input.password != null;
       if (hasPassword && account) throw new BadRequestException('已有登录账号，请使用重置密码。');
@@ -130,7 +133,9 @@ export class AdminUsersService {
       } else if (username !== undefined && account) {
         await tx.authIdentity.update({ where: { id: account.id }, data: { subject: username, accountName: username } });
       }
-      if (input.phone !== undefined && phone) { const phoneE164 = normalizeChinesePhone(input.phone); await tx.authIdentity.update({ where: { id: phone.id }, data: { subject: phoneE164, phoneE164 } }); }
+      if (input.phone !== undefined) {
+        await updateContact(tx, userId, currentRoles, target.identities, normalizeChinesePhone(input.phone));
+      }
       if (input.roles || input.storeIds) {
         await tx.userRoleAssignment.deleteMany({ where: { userId } });
         await tx.userRoleAssignment.createMany({ data: roleAssignments(requestedRoles, storeIds).map((assignment) => ({ userId, ...assignment })) });
@@ -185,7 +190,7 @@ export class AdminUsersService {
       ...(keyword ? { OR: [
         { nickname: { contains: keyword } },
         { identities: { some: { accountName: { contains: keyword } } } },
-        { identities: { some: { phoneE164: { contains: keyword } } } },
+        ...phoneFilters(keyword),
       ] } : {}),
       ...(and.length ? { AND: and } : {}),
     };
@@ -194,7 +199,7 @@ export class AdminUsersService {
   private mapUser(user: UserRecord): PlatformUserSummary {
     const activeRoles = user.roles.filter((assignment) => assignment.status === 'ACTIVE');
     const account = user.identities.find((identity) => identity.provider === 'ACCOUNT' as IdentityProvider);
-    const phone = user.identities.find((identity) => identity.phoneE164)?.phoneE164 ?? null;
+    const phone = contactNumber(user.identities, activeRoles.some(assignment => isAdministrator(assignment.role)));
     return {
       userId: user.id,
       nickname: user.nickname,
@@ -220,9 +225,13 @@ function normalizeAccountName(value: string): string {
   return normalized;
 }
 
-function normalizeRoles(roles: AuthRole[]): AuthRole[] {
+function normalizeRoles(roles: AuthRole[], current?: AuthRole[]): AuthRole[] {
   const normalized = [...new Set(roles)];
   if (normalized.length === 0) throw new BadRequestException('At least one role is required.');
+  const administrator = normalized.some(isAdministrator);
+  if ((administrator && !normalized.every(isAdministrator)) || (current && administrator !== current.some(isAdministrator))) {
+    throw new BadRequestException('平台管理员需使用独立账号，不能与顾客或商家共用。');
+  }
   return normalized;
 }
 

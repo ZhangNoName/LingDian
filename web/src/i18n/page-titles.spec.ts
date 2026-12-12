@@ -7,6 +7,7 @@ it('translates every production page title and keeps a safe unknown-route fallba
     'products',
     'orders',
     'warehouse',
+    'analytics',
     'settings',
     'login',
     'forgot-password',

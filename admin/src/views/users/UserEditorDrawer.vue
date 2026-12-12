@@ -45,8 +45,9 @@ function submit() {
             <Input id="account-editor-nickname" v-model="form.nickname" maxlength="32" placeholder="平台内展示名称" />
             <label for="account-editor-username">账号</label>
             <Input id="account-editor-username" v-model="form.username" :required="!user" :disabled="Boolean(user)" :placeholder="user ? '未设置登录账号' : '3–64 位小写账号'" />
-            <label for="account-editor-phone">手机号</label>
-            <Input id="account-editor-phone" v-model="form.phone" :required="!user || !!user.phone" :disabled="!!user && !user.phone" type="tel" :placeholder="user && !user.phone ? '未绑定手机号' : '用于身份验证'" />
+            <label for="account-editor-phone">{{ accountType === 'ADMINISTRATOR' ? '联系手机号' : '手机号' }}</label>
+            <Input id="account-editor-phone" v-model="form.phone" :required="!user || !!user.phone" :disabled="!!user && !user.phone" type="tel"
+              :placeholder="user && !user.phone ? '未绑定手机号' : accountType === 'ADMINISTRATOR' ? '管理员联系手机号' : '用于身份验证'" />
             <template v-if="!user">
               <label for="account-editor-password">初始密码</label>
               <PasswordInput id="account-editor-password" v-model="form.password" autocomplete="new-password" required placeholder="至少 12 位" />

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { testBash } from './test-bash.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const deploy = join(root, 'deploy');
@@ -64,9 +65,16 @@ test('quick-deploy shell entrypoints pass bash syntax validation', async () => {
     'preflight.sh', 'release.sh', 'restore.sh', 'rollback.sh', 'status.sh', 'upgrade.sh',
   ];
   for (const script of scripts) {
-    const result = run('bash', ['-n', join(deploy, 'scripts', script)]);
+    const file = join(deploy, 'scripts', script);
+    const result = process.platform === 'win32'
+      ? run(testBash, ['-n'], { input: (await readFile(file, 'utf8')).replaceAll('\r\n', '\n') })
+      : run('bash', ['-n', file]);
     assert.equal(result.status, 0, `${script}: ${result.stderr}`);
-    assert.equal((await stat(join(deploy, 'scripts', script))).mode & 0o111, 0o111,
+    // Windows stat has no executable bits. Git stores the actual release mode.
+    const mode = process.platform === 'win32'
+      ? Number.parseInt(run('git', ['ls-files', '--stage', '--', file]).stdout.split(' ')[0], 8)
+      : (await stat(file)).mode;
+    assert.equal(mode & 0o111, 0o111,
       `${script} must be executable by the deployment user`);
   }
 });
@@ -367,7 +375,7 @@ test('compose and Nginx keep secrets private and metrics off the public edge', a
 
   for (const dockerfileName of ['Dockerfile.api', 'Dockerfile.frontend']) {
     const dockerfile = await readFile(join(root, dockerfileName), 'utf8');
-    assert.match(dockerfile.split('\n', 1)[0],
+    assert.match(dockerfile.split(/\r?\n/, 1)[0],
       /^# syntax=docker\/dockerfile:1\.7@sha256:[0-9a-f]{64}$/);
   }
 

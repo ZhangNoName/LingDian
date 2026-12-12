@@ -222,6 +222,10 @@ onBeforeUnmount(() => {
     <ListToolbar>
       <template #left>
         <FilterToggle v-model="filtersOpen" controls="receipt-filters" class="sm:hidden">{{ t('filters') }}</FilterToggle>
+        <Button v-if="state.supplierId || state.itemId" size="sm" variant="outline"
+          @click="navigate({ ...state, supplierId: undefined, itemId: undefined })">
+          {{ t('clearFocus') }}
+        </Button>
       </template>
       <DataActionButton
         action="export"
@@ -230,16 +234,9 @@ onBeforeUnmount(() => {
         @click="exportSnapshot"
       />
       <DataActionButton action="refresh" :label="t('refresh')" :disabled="loading || dirty" @click="load()" />
-      <Button type="submit" form="receipt-filters" variant="outline" :disabled="loading">{{ t('apply') }}</Button>
+      <Button type="submit" form="receipt-filters" :variant="dirty ? 'default' : 'outline'" :disabled="loading">{{ t('apply') }}</Button>
       <Button type="button" variant="ghost" :disabled="loading" @click="reset">{{ t('reset') }}</Button>
     </ListToolbar>
-    <div v-if="state.supplierId || state.itemId" class="flex flex-wrap items-center gap-2 text-sm">
-      <span>{{ t('filterActive') }}</span>
-      <Button size="sm" variant="outline" @click="navigate({ ...state, supplierId: undefined, itemId: undefined })">
-        {{ t('clearFocus') }}
-      </Button>
-    </div>
-    <p v-if="dirty" role="status" class="text-sm text-amber-800">{{ t('dirty') }}</p>
     <ContentSkeleton v-if="loading" :label="t('loading')" />
     <div v-else-if="error" role="alert">
       <p class="error">{{ t(error) }}</p>

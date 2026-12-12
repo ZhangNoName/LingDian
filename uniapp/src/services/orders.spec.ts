@@ -17,7 +17,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("delivery order request sends takeout type and the selected address id", async () => {
+test("delivery order request sends takeout type and the exact address revision reviewed by the customer", async () => {
   const request = vi.fn((options: UniApp.RequestOptions) => {
     if (String(options.url).endsWith("/menu/current")) {
       options.success?.({
@@ -34,6 +34,7 @@ test("delivery order request sends takeout type and the selected address id", as
   await createOrderFromCart(directCart, {
     serviceMode: "delivery",
     addressId: "address-1",
+    expectedAddressUpdatedAt: "2026-09-01T00:00:00.000Z",
     clientRequestId: "checkout-request-1",
     remark: "   ",
   });
@@ -44,6 +45,7 @@ test("delivery order request sends takeout type and the selected address id", as
     storeId: "store-1",
     orderType: "takeout",
     addressId: "address-1",
+    expectedAddressUpdatedAt: "2026-09-01T00:00:00.000Z",
     paymentChannel: "cash",
     expectedPayableCents: 1800,
     items: [{ sku_id: "sku-1", quantity: 1, expectedUnitCents: 1800, selections: [] }],
@@ -76,6 +78,8 @@ test("dine-in order request sends the order type and a trimmed remark", async ()
   await createOrderFromCart(directCart, {
     serviceMode: "dineIn",
     clientRequestId: "checkout-dine-in-1",
+    addressId: "unused-address",
+    expectedAddressUpdatedAt: "2026-09-01T00:00:00.000Z",
     remark: "  少放辣椒\n不要餐具  ",
   });
 
@@ -85,6 +89,8 @@ test("dine-in order request sends the order type and a trimmed remark", async ()
     orderType: "dine_in",
     remark: "少放辣椒\n不要餐具",
   });
+  expect(orderCall?.[0].data).not.toHaveProperty("addressId");
+  expect(orderCall?.[0].data).not.toHaveProperty("expectedAddressUpdatedAt");
 });
 
 test("rejects an order remark that exceeds the storage limit", async () => {

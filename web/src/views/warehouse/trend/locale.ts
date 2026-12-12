@@ -2,6 +2,7 @@ import { useLocale } from '@/i18n/locale'
 const zh = {
   title: '按日趋势',
   chart: '每日库存结余',
+  chartError: '图表加载失败，请刷新页面。',
   open: '查看趋势',
   near: '近 30 天趋势',
   back: '返回按日趋势',
@@ -19,7 +20,6 @@ const zh = {
   loading: '正在读取按日趋势…',
   failed: '趋势读取失败，请重试。',
   retry: '重试查询',
-  dirty: '条件已修改，请查询后再查看或导出新结果。',
   invalid: '请选择有效日期和时区，跨度不超过 366 天。',
   invalidZone: '日期时区无效，请重新选择。',
   overflow: '区间汇总超出数值范围，请缩短日期。',
@@ -69,6 +69,7 @@ export type TrendKey = keyof typeof zh
 const en: Record<TrendKey, string> = {
   title: 'Daily trend',
   chart: 'Daily closing stock',
+  chartError: 'Could not load the chart. Reload the page.',
   open: 'View trend',
   near: 'Last 30 days · trend',
   back: 'Back to daily trend',
@@ -86,7 +87,6 @@ const en: Record<TrendKey, string> = {
   loading: 'Loading daily trend…',
   failed: 'Could not load the trend. Please retry.',
   retry: 'Retry query',
-  dirty: 'Filters have changed. Apply them before viewing or exporting new results.',
   invalid: 'Choose valid dates and timezone within a 366-day range.',
   invalidZone: 'Choose a valid timezone.',
   overflow: 'Totals exceed the supported numeric range. Shorten the period.',

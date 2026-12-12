@@ -56,15 +56,6 @@ const dirty = computed(
 )
 const pages = computed(() => Math.max(1, Math.ceil((inventory.value?.total ?? 0) / (state.value.pageSize ?? 20))))
 const statusKey: Record<InventoryStatus, MessageKey> = { HEALTHY: 'healthy', LOW: 'low', OUT: 'out' }
-const filterSummary = computed(() =>
-  [
-    state.value.keyword,
-    state.value.status ? t(statusKey[state.value.status]) : '',
-    state.value.lifecycle !== 'ACTIVE' ? lt(state.value.lifecycle) : '',
-  ]
-    .filter(Boolean)
-    .join(' · '),
-)
 const number = (value: number) => value.toLocaleString(locale.value, { maximumFractionDigits: 3 })
 let sequence = 0,
   disposed = false
@@ -290,9 +281,7 @@ onBeforeUnmount(() => {
     </ListToolbar>
     <div class="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs text-muted-foreground">
       <span>{{ lt(state.lifecycle) }} · {{ loading || failed ? '—' : number(inventory?.total ?? 0) }} {{ t('total') }}</span>
-      <p v-if="filterSummary" class="break-words md:hidden">{{ filterSummary }}</p>
     </div>
-    <p v-if="dirty" role="status" class="border-b px-4 py-2 text-xs text-amber-800">{{ t('unapplied') }}</p>
     <ContentSkeleton v-if="loading" :label="t('loading')" class="m-4" />
     <div v-else-if="failed" role="alert" class="grid justify-items-start gap-3 p-8 text-sm text-destructive">
       <p>{{ t('loadFailed') }}</p>

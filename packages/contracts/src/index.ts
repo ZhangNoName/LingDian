@@ -1,5 +1,6 @@
 export * from './catalog.js';
 export * from './order.js';
+export * from './pos.js';
 export * from './payment.js';
 export * from './response.js';
 export * from './auth.js';
@@ -8,6 +9,7 @@ export * from './system-log.js';
 export * from './integration.js';
 export * from './inventory.js';
 export * from './dashboard.js';
+export * from './analytics.js';
 export * from './purchasing.js';
 export * from './purchasing-analysis.js';
 export * from './merchant-catalog.js';

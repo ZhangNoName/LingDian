@@ -3,9 +3,12 @@ import type { Locale } from './locale'
 import { warehouseSection } from '@/config/warehouse-navigation'
 const titles: Record<string, [string, string]> = {
   dashboard: ['工作台', 'Business overview'],
+  pos: ['点餐台', 'Point of sale'],
+  'pos-display': ['顾客屏', 'Customer display'],
   stores: ['门店设置', 'Store settings'],
   products: ['商品与菜单', 'Products & menu'],
   orders: ['订单管理', 'Orders'],
+  analytics: ['经营分析', 'Business analytics'],
   settings: ['系统设置', 'Settings'],
   login: ['商家登录', 'Merchant sign-in'],
   'forgot-password': ['重设密码', 'Reset password'],
@@ -13,7 +16,6 @@ const titles: Record<string, [string, string]> = {
   'profile-nickname': ['个人资料', 'Profile'],
   members: ['用户与会员', 'Members'],
   marketing: ['营销中心', 'Marketing'],
-  analytics: ['统计分析', 'Analytics'],
   finance: ['财务结算', 'Finance'],
 }
 export function pageTitle(name: unknown, locale: Locale, query?: LocationQuery): string {

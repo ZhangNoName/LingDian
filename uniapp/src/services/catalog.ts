@@ -1,6 +1,6 @@
 import { productDescription } from "@lingdian/common";
-import type { MenuContract, ProductRecordContract } from "@lingdian/contracts";
-import type { ProductDetail, ProductSummary } from "@/types/menu";
+import { selectionGroupsForSku, selectionLimits, type MenuContract, type ProductRecordContract } from "@lingdian/contracts";
+import type { MenuCategory, ProductDetail, ProductSummary } from "@/types/menu";
 import type { ServiceMode, StoreSummary } from "@/types/store";
 import { API_BASE } from "@/config/api";
 import { request } from "./request";
@@ -9,7 +9,7 @@ import { resolveProductImage } from "./product-image";
 export type MenuViewModel = {
   paymentRequired?: boolean;
   store: StoreSummary;
-  categories: Array<{ id: string; name: string }>;
+  categories: Array<MenuCategory & { start: number; end: number }>;
   products: ProductSummary[];
   productDetails: Record<string, ProductDetail>;
 };
@@ -28,7 +28,7 @@ type MenuSnapshot = {
   menu: MenuContract;
 };
 
-function mapProduct(product: ProductRecordContract): ProductDetail {
+function mapProduct(product: ProductRecordContract): { summary: ProductSummary; detail: ProductDetail } {
   const imageUrl = resolveProductImage(product.image_url);
   const skus = product.skus.filter((sku) => sku.is_active);
   const defaultSku = skus.find((sku) => sku.is_default) ?? skus[0];
@@ -41,43 +41,38 @@ function mapProduct(product: ProductRecordContract): ProductDetail {
   const variant = variants.find((item) => item.id === defaultSku?.id);
   const optionGroups = variant?.optionGroups ?? mapOptionGroups(product);
 
-  return {
+  const summary = {
     id: product.id,
     skuId: variant?.id ?? "",
-    skuName: variant?.name,
-    variants,
     categoryId: product.category_id,
     name: product.name,
-    description: productDescription(product.description),
     imageUrl,
     price: variant?.price ?? product.price,
     tags: product.is_featured ? ["推荐"] : [],
     hasSpec: variants.length > 1 || optionGroups.length > 0,
-    comboImages: [],
-    optionGroups,
+  };
+  return {
+    summary,
+    detail: {
+      ...summary, skuName: variant?.name, variants, optionGroups, comboImages: [],
+      description: productDescription(product.description),
+    },
   };
 }
 
 function mapOptionGroups(product: ProductRecordContract, skuId?: string): ProductDetail["optionGroups"] {
-  const enabled = product.selection_groups.filter((binding) => binding.is_enabled && binding.group.is_active);
-  const productBindings = enabled.filter((binding) => binding.scope === "PRODUCT");
-  const variantBindings = enabled.filter((binding) => binding.scope === "VARIANT" && binding.target_variant_id === skuId);
-  const bindingsByGroupId = new Map(
-    [...productBindings, ...variantBindings].map((binding) => [binding.group.id, binding]),
-  );
-  return [...bindingsByGroupId.values()].map((binding) => ({
-      id: binding.group.id,
-      name: binding.group.name,
-      required: binding.group.is_required,
-      selectionMode: binding.group.selection_mode,
-      min: binding.group.min_select,
-      max: binding.group.max_select,
-      options: binding.group.options.filter((option) => option.is_active).map((option) => ({
-        id: option.id,
-        name: option.name,
-        priceDelta: option.price_delta ?? 0,
-        isDefault: option.is_default,
-      })),
+  return selectionGroupsForSku(product, skuId).map(group => ({
+    id: group.id,
+    name: group.name,
+    required: group.is_required,
+    selectionMode: group.selection_mode,
+    ...selectionLimits(group),
+    options: group.options.filter(option => option.is_active).map(option => ({
+      id: option.id,
+      name: option.name,
+      priceDelta: option.price_delta ?? 0,
+      isDefault: option.is_default,
+    })),
   }));
 }
 
@@ -91,13 +86,18 @@ function resolveSupportedModes(store: MenuContract["store"]): ServiceMode[] {
 
 function mapMenu(menu: MenuContract): MenuViewModel {
   const productDetails: Record<string, ProductDetail> = {};
-  const products = menu.categories.flatMap((category) =>
-    category.products.map((product) => {
-      const detail = mapProduct(product);
+  const products: ProductSummary[] = [];
+  const categories: MenuViewModel["categories"] = [];
+  for (const category of menu.categories) {
+    const start = products.length;
+    for (const product of category.products) {
+      const { summary, detail } = mapProduct(product);
+      if (!detail.skuId) continue;
       productDetails[detail.id] = detail;
-      return detail;
-    }),
-  );
+      products.push(summary);
+    }
+    if (products.length > start) categories.push({ id: category.id, name: category.name, start, end: products.length });
+  }
 
   return {
     paymentRequired: menu.paymentRequired,
@@ -109,7 +109,7 @@ function mapMenu(menu: MenuContract): MenuViewModel {
       businessStatus: menu.store.status.toLowerCase() === "open" ? "open" : "closed",
       supportModes: resolveSupportedModes(menu.store),
     },
-    categories: menu.categories.map((category) => ({ id: category.id, name: category.name })),
+    categories,
     products,
     productDetails,
   };

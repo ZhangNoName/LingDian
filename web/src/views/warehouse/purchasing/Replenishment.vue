@@ -177,10 +177,9 @@ onBeforeUnmount(() => {
       </template>
       <DataActionButton action="export" :label="t('exportSnapshot')" :disabled="loading || dirty || !!error || !rows.length" @click="exportSnapshot" />
       <DataActionButton action="refresh" :label="t('refresh')" :disabled="loading || dirty" @click="load()" />
-      <Button type="submit" form="replenishment-filters" variant="outline" :disabled="loading">{{ t('find') }}</Button>
+      <Button type="submit" form="replenishment-filters" :variant="dirty ? 'default' : 'outline'" :disabled="loading">{{ t('find') }}</Button>
       <Button type="button" variant="ghost" :disabled="loading" @click="reset">{{ t('reset') }}</Button>
     </ListToolbar>
-    <p v-if="dirty" role="status" class="text-sm text-amber-800">{{ t('dirty') }}</p>
     <div v-if="state.itemId" class="flex flex-wrap items-center justify-between gap-2 border p-3 text-sm">
       <p>
         {{ t('selectedMaterial') }}:

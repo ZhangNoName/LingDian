@@ -51,17 +51,6 @@ const filterCount = computed(
   () =>
     Number(state.value.status !== 'ACTIVE') + Number(!!state.value.severity) + Number(!!state.value.keyword),
 )
-const filterSummary = computed(() =>
-  [
-    state.value.status !== 'ACTIVE'
-      ? t(statuses.find((option) => option.value === state.value.status)?.key ?? 'active')
-      : '',
-    state.value.severity ? t(state.value.severity === 'OUT' ? 'out' : 'low') : '',
-    state.value.keyword,
-  ]
-    .filter(Boolean)
-    .join(' · '),
-)
 const dirty = computed(
   () =>
     keyword.value.trim() !== state.value.keyword ||
@@ -285,10 +274,6 @@ onBeforeUnmount(() => {
       <Button type="submit" form="alert-filters" variant="outline" :disabled="loading">{{ t('apply') }}</Button>
       <Button type="button" variant="ghost" :disabled="loading" @click="reset">{{ t('reset') }}</Button>
     </ListToolbar>
-    <p v-if="filterSummary" class="break-words px-4 pt-2 text-xs text-muted-foreground md:hidden">{{ filterSummary }}</p>
-    <p v-if="dirty" role="status" class="border-b px-4 py-2 text-xs text-amber-800">
-      {{ t('filterChanged') }}
-    </p>
     <ContentSkeleton v-if="loading" :label="t('loading')" class="m-4" />
     <div v-else-if="error" role="alert" class="grid justify-items-start gap-3 p-8 text-sm text-destructive">
       <p>{{ t('failure') }}</p>

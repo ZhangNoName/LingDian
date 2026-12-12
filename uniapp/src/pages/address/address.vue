@@ -25,7 +25,7 @@
             </view>
             <text class="address-text">{{ formatAddress(item) }}</text>
             <view class="address-actions">
-              <AppActionButton v-if="selecting" @activate="selectAddress(item.id)">使用此地址</AppActionButton>
+              <AppActionButton v-if="selecting" @activate="selectAddress(item)">使用此地址</AppActionButton>
               <template v-else>
                 <AppActionButton v-if="!item.isDefault" size="small" variant="outline" :disabled="!!busyId" @activate="setDefault(item.id)">设为默认</AppActionButton>
                 <AppActionButton size="small" variant="danger" :disabled="!!busyId" @activate="removeAddress(item.id)">删除</AppActionButton>
@@ -55,6 +55,7 @@ import ContentSkeleton from "@/components/app/ContentSkeleton.vue";
 import AddressForm from "@/components/address/AddressForm.vue";
 import Layout from "@/layout/layout.vue";
 import { addresses, formatAddress } from "@/services/addresses";
+import type { AddressSelection } from "@/services/checkout-state";
 import { navigateBackOrRedirect, requireCustomerAuth } from "@/services/auth-navigation";
 
 const addressList = ref<UserAddress[]>([]);
@@ -93,10 +94,10 @@ async function loadAddresses() {
   }
 }
 
-function selectAddress(id: string) {
+function selectAddress({ id, updatedAt }: AddressSelection) {
   const pages = getCurrentPages();
-  const page = pages[pages.length - 1] as { getOpenerEventChannel?: () => { emit: (name: string, value: string) => void } };
-  page?.getOpenerEventChannel?.()?.emit("addressSelected", id);
+  const page = pages[pages.length - 1] as { getOpenerEventChannel?: () => { emit: (name: string, value: AddressSelection) => void } };
+  page?.getOpenerEventChannel?.()?.emit("addressSelected", { id, updatedAt });
   goBack();
 }
 

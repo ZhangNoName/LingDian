@@ -37,10 +37,15 @@ function allowedStatuses(order: {
   isDeleted: boolean;
   paymentRequired: boolean;
   paymentChannel: PaymentChannel;
+  stockExpiresAt: Date | null;
   paymentIntents?: { id: string }[];
 }): OrderStatus[] {
   if (order.isDeleted || (order.status === 'PENDING_PAYMENT' && order.paymentIntents?.length)) return [];
-  return manualOrderTransitions(order.status, order.paymentRequired === false ? undefined : order.paymentChannel);
+  const transitions = manualOrderTransitions(order.status, order.paymentRequired === false ? undefined : order.paymentChannel);
+  if (order.status === 'PENDING_PAYMENT' && order.stockExpiresAt && order.stockExpiresAt.getTime() <= Date.now()) {
+    return transitions.filter(status => status !== 'PAID');
+  }
+  return transitions;
 }
 
 @Injectable()

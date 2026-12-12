@@ -2,19 +2,21 @@
   <view class="pay-bar">
     <view class="pay-total">
       <text class="label">线下应付</text>
-      <text class="amount">¥{{ formatAmount(amount.payableAmount) }}</text>
+      <text class="amount">¥{{ formatAmount(amount) }}</text>
     </view>
-    <AppActionButton size="large" :disabled="disabled" :loading="loading" @activate="$emit('submit')">提交订单</AppActionButton>
+    <AppActionButton size="large" :disabled="disabled" :loading="loading" @activate="$emit('submit')">
+      {{ priceChanged ? '确认新价并提交' : '提交订单' }}
+    </AppActionButton>
   </view>
 </template>
 
 <script setup lang="ts">
 import { formatAmount } from "@/utils/money";
 import AppActionButton from "@/components/app/AppActionButton.vue";
-import type { OrderAmount } from "@/types/order";
 
 defineProps<{
-  amount: OrderAmount;
+  amount: number;
+  priceChanged?: boolean;
   disabled?: boolean;
   loading?: boolean;
 }>();

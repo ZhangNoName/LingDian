@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canCheckout, canSubmitCheckout } from './checkout-state'
+import { canCheckout, canSubmitCheckout, reviewDeliveryAddress } from './checkout-state'
 
 import type { StoreSummary } from '@/types/store'
 
@@ -9,6 +9,19 @@ const openStore: StoreSummary = {
 }
 
 describe('checkout state', () => {
+  it('requires a new address choice when the selected revision is changed or removed', () => {
+    const selected = { id: 'address', updatedAt: '2026-09-01T00:00:00.000Z' }
+    const address = {
+      ...selected, createdAt: selected.updatedAt, isDefault: true, recipientName: '顾客', phoneNumber: '',
+      provinceName: '', cityName: '', countyName: '', streetName: '', detailInfo: '门牌号', postalCode: '', nationalCode: '',
+    }
+    expect(reviewDeliveryAddress(undefined, [address])).toEqual({})
+    expect(reviewDeliveryAddress(selected)).toEqual({})
+    expect(reviewDeliveryAddress(selected, [address])).toEqual({ address })
+    expect(reviewDeliveryAddress(selected, [{ ...address, updatedAt: '2026-09-02T00:00:00.000Z' }])).toEqual({ issue: '收货地址已更新，请重新选择' })
+    expect(reviewDeliveryAddress(selected, [{ ...address, id: 'other' }])).toEqual({ issue: '收货地址已删除，请重新选择' })
+  })
+
   it('allows checkout only when the cart contains at least one item', () => {
     expect(canCheckout({ itemCount: 0 })).toBe(false)
     expect(canCheckout({ itemCount: 1 })).toBe(true)

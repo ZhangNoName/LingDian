@@ -159,8 +159,7 @@ onBeforeUnmount(() => {
           <Button type="submit" form="category-filters" variant="outline" :disabled="loading">{{ t('find') }}</Button>
           <Button type="button" variant="ghost" :disabled="loading" @click="reset">{{ t('reset') }}</Button>
         </ListToolbar>
-        <p v-if="dirty" role="status" class="text-sm text-amber-800">{{ t('dirty') }}</p>
-        <p v-else-if="saved" role="status" class="text-sm text-emerald-700">{{ t('saved') }}</p>
+        <p v-if="saved && !dirty" role="status" class="text-sm text-emerald-700">{{ t('saved') }}</p>
         <ContentSkeleton v-if="loading" :label="t('loading')" />
         <div v-else-if="failed" role="alert">
           <p>{{ t('failed') }}</p>

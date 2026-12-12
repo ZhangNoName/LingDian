@@ -1,12 +1,23 @@
-import type { MenuContract, ProductRecordContract, ProductSkuContract } from '@lingdian/contracts';
-import type { CartLine } from './cart-state';
+import { selectionGroupsForSku, selectionLimits, type MenuContract, type ProductRecordContract, type ProductSkuContract } from '@lingdian/contracts';
+import type { CartLine, CartLineInput } from './cart-state';
 
-export function groupsFor(product: ProductRecordContract, skuId: string) {
-  const groups = product.selection_groups.filter((binding) => binding.is_enabled && binding.group.is_active);
-  return [...new Map([
-    ...groups.filter((binding) => binding.scope === 'PRODUCT'),
-    ...groups.filter((binding) => binding.scope === 'VARIANT' && binding.target_variant_id === skuId),
-  ].map(({ group }) => [group.id, group])).values()];
+export function menuPurchase(product: ProductRecordContract, image?: string): {
+  available: boolean; price: number; quickAdd?: CartLineInput;
+} {
+  const variants = product.skus.filter((sku) => sku.is_active);
+  const sku = variants.find((item) => item.is_default) ?? variants[0];
+  const price = sku?.price ?? product.price;
+  if (!sku || product.status !== 'ACTIVE') return { price, available: false };
+  if (variants.length > 1 || selectionGroupsForSku(product, sku.id).length) return { price, available: true };
+  const cents = Math.round(price * 100);
+  if (!Number.isSafeInteger(cents) || cents < 0 || cents > 9_999_999_999) return { price, available: false };
+  return {
+    price, available: true,
+    quickAdd: {
+      storeId: product.store_id, productId: product.id, skuId: sku.id, variantName: sku.sku_name,
+      productName: product.name, image, cents, quantity: 1, selections: [], options: [],
+    },
+  };
 }
 
 export type AvailableLine = { line: CartLine; cents: number; productName: string; variantName: string; options: string[] };
@@ -33,7 +44,7 @@ export function reviewCart(lines: CartLine[], menu: MenuContract): ReviewedLine[
       : { line, issue: '商品或规格已停售。' };
     const { product, sku } = current;
     const invalid = (issue: string) => ({ line, issue, editableProductId: product.id });
-    const groups = groupsFor(product, sku.id);
+    const groups = selectionGroupsForSku(product, sku.id);
     const selected = new Map<string, string[]>();
     for (const selection of line.selections) {
       const options = selected.get(selection.selectionGroupId) ?? [];
@@ -44,8 +55,7 @@ export function reviewCart(lines: CartLine[], menu: MenuContract): ReviewedLine[
     const options: string[] = [];
     for (const group of groups) {
       const ids = selected.get(group.id) ?? [];
-      const minimum = Math.max(group.min_select, group.is_required ? 1 : 0);
-      const maximum = group.selection_mode === 'SINGLE' ? Math.min(1, group.max_select) : group.max_select;
+      const { min: minimum, max: maximum } = selectionLimits(group);
       if (ids.length < minimum || ids.length > maximum) return invalid('选项要求已更新，请重新选择。');
       for (const id of ids) {
         const option = group.options.find((item) => item.id === id && item.is_active);

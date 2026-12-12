@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { createApp, h, nextTick, ref } from 'vue'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import type { TrendChart as ConsoleTrendChart } from '@lingdian/console-ui/chart'
 import type { InventoryDailyTrend, InventoryTrendDay } from '@lingdian/contracts'
 import { parseActivityState } from '../activity-state'
 import { buildCsv } from '../report'
@@ -10,8 +12,21 @@ import {
   trendTarget,
   zonedDate,
 } from './state'
-import { selectedDay, trendGeometry, validateTrend } from './model'
+import { selectedDay, validateTrend } from './model'
 import { trendCsvRows } from './export'
+import TrendChart from './TrendChart.vue'
+
+let chart: InstanceType<typeof ConsoleTrendChart>['$props']
+vi.mock('@lingdian/console-ui/chart', () => ({
+  TrendChart: {
+    props: ['labels', 'series', 'tooltip', 'minInterval', 'formatAxis', 'selected', 'disabled', 'onInspect', 'onSelect'],
+    setup(props: typeof chart) {
+      chart = props
+      return () => null
+    },
+  },
+}))
+
 function day(index: number, changes: Partial<InventoryTrendDay> = {}): InventoryTrendDay {
   const startAt = new Date(Date.UTC(2026, 2, 1 + index)).toISOString(),
     endAt = new Date(Date.UTC(2026, 2, 2 + index)).toISOString()
@@ -158,22 +173,73 @@ describe('daily trend navigation and snapshot', () => {
     expect(csv).toContain('"\'=Flour"')
     expect(csv).toContain(data.days[30]!.date)
   })
-  it('keeps quiet days flat, gaps blank, one point centered and zeros finite at phone widths', () => {
-    const days = [day(0), day(1), day(2, { state: 'FUTURE', closing: null, availableClosing: null })]
-    expect(selectedDay(days, '')).toBe(1)
-    expect(selectedDay(days, days[2]!.date)).toBe(2)
-    for (const width of [200, 320, 1200]) {
-      const graph = trendGeometry(days, width)
-      expect(graph.width).toBe(width)
-      expect(graph.available).not.toMatch(/NaN|Infinity/)
-      expect(graph.available).toContain('L')
-      expect(graph.ticks.length).toBeLessThanOrEqual(width < 480 ? 2 : 4)
+})
+
+describe('daily trend chart', () => {
+  beforeAll(() => {
+    vi.stubGlobal('ResizeObserver', class {
+      observe() {}
+      disconnect() {}
+    })
+  })
+  afterAll(() => { vi.unstubAllGlobals() })
+
+  it('keeps daily balances aligned across quiet days, true zeros and unavailable dates', () => {
+    const days = [
+      day(0, { state: 'NOT_CREATED', closing: null, availableClosing: null }),
+      day(1), day(2),
+      day(3, { closing: 0.125, availableClosing: 0, reservedClosing: 0.125 }),
+      day(4, { state: 'FUTURE', closing: null, availableClosing: null }),
+    ]
+    expect(selectedDay(days, '')).toBe(3)
+    expect(selectedDay(days, days[4]!.date)).toBe(4)
+    const app = createApp(TrendChart, { days, unit: 'kg', selected: 3, disabled: false })
+    app.mount(document.createElement('div'))
+    try {
+      expect(chart.labels).toHaveLength(days.length)
+      expect(chart.minInterval).toBe(0.001)
+      expect(chart.formatAxis(0.001)).toBe('0.001')
+      expect(chart.series).toMatchObject([
+        { name: '可用结余', type: 'line', data: [null, 9, 9, 0, null] },
+        { name: '账面结余', type: 'line', dashed: true, data: [null, 12, 12, 0.125, null] },
+      ])
+      expect(chart.tooltip(0)).toBe('2026-03-01\n尚未建档')
+      expect(chart.tooltip(3)).toContain('0.125 kg')
+      expect(chart.tooltip(4)).toBe('2026-03-05\n未来日期')
+    } finally {
+      app.unmount()
     }
-    const single = trendGeometry([day(0, { closing: 0, availableClosing: 0 })], 320)
-    expect(single.x(0)).toBe((single.left + single.right) / 2)
-    expect(single.available).not.toMatch(/NaN|Infinity/)
-    expect(
-      trendGeometry([day(0, { state: 'NOT_CREATED', closing: null, availableClosing: null })], 320).available,
-    ).toBe('')
+  })
+  it('synchronizes chart clicks and keyboard selection and blocks both when disabled', async () => {
+    const selected = ref(0)
+    const disabled = ref(false)
+    const days = [day(0), day(1), day(2)]
+    const onSelect = vi.fn((index: number) => { selected.value = index })
+    const app = createApp(() => h(TrendChart, {
+      days, unit: 'kg', selected: selected.value, disabled: disabled.value, onSelect,
+    }))
+    const host = document.createElement('div')
+    app.mount(host)
+    try {
+      await nextTick()
+      const slider = host.querySelector('[role="slider"]')!
+      const press = (key: string) => slider.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+      expect(chart.onInspect).toBeUndefined()
+      chart.onSelect!(1)
+      await nextTick()
+      expect(slider.getAttribute('aria-valuetext')).toContain('2026-03-02')
+      press('ArrowRight')
+      await nextTick()
+      expect(chart.selected).toBe(2)
+      disabled.value = true
+      await nextTick()
+      expect(chart.disabled).toBe(true)
+      expect(slider.getAttribute('aria-disabled')).toBe('true')
+      chart.onSelect!(0)
+      press('Home')
+      expect(onSelect.mock.calls).toEqual([[1], [2]])
+    } finally {
+      app.unmount()
+    }
   })
 })

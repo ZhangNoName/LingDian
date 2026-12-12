@@ -9,7 +9,7 @@
     "android": "expo run:android",
     "type-check": "tsc --noEmit",
     "export": "expo export",
-    "test": "node --import tsx --test 'test/*.test.ts'"
+    "test": "node --import tsx --test \"test/*.test.ts\""
   },
   "dependencies": {
     "@expo/vector-icons": "^15.1.1",

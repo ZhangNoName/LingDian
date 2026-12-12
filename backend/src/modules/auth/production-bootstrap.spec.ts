@@ -138,9 +138,10 @@ function createPersistence(options: { stores?: Array<Record<string, any>> } = {}
       },
     },
     authIdentity: {
-      findUnique: async ({ where }: { where: { accountName?: string; phoneE164?: string } }) => {
+      findUnique: async ({ where }: { where: { accountName?: string; phoneE164?: string; provider_subject?: { provider: string; subject: string } } }) => {
         const identity = identities.find((candidate) =>
           (where.accountName !== undefined && candidate.accountName === where.accountName) ||
+          (where.provider_subject && where.provider_subject.provider === candidate.provider && where.provider_subject.subject === candidate.subject) ||
           (where.phoneE164 !== undefined && candidate.phoneE164 === where.phoneE164),
         );
         return identity ? { ...identity, user: users.get(identity.userId) } : null;

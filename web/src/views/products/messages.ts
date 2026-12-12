@@ -11,7 +11,6 @@ export const zh = {
   loading: '正在加载商品…',
   loadFailed: '商品加载失败，请重试。',
   empty: '没有符合条件的商品',
-  dirty: '筛选条件已更改，请点击查询。',
   total: '商品总数',
   active: '已发布',
   packages: '套餐',
@@ -69,7 +68,6 @@ export const zh = {
   addOption: '添加选项',
   noOptions: '至少保留一个选项',
   currentProduct: '当前商品',
-  recipeLink: '管理原料与销售配方',
   configurationHint: '移除规格会停用原规格，保留历史订单与已有原料配方；修改不会追溯已下单记录。',
   noNewProduct: '当前页面用于维护已有商品。新建、图片及发布仍由平台管理。',
   SINGLE: '普通商品',
@@ -111,7 +109,6 @@ export const en: Record<ProductMessageKey, string> = {
   loading: 'Loading products…',
   loadFailed: 'Could not load products. Please retry.',
   empty: 'No matching products',
-  dirty: 'Filters have changed. Apply them to update the results.',
   total: 'Products',
   active: 'Published',
   packages: 'Packages',
@@ -169,7 +166,6 @@ export const en: Record<ProductMessageKey, string> = {
   addOption: 'Add option',
   noOptions: 'Keep at least one option',
   currentProduct: 'Current product',
-  recipeLink: 'Manage materials and recipes',
   configurationHint:
     'Removing a variant deactivates its existing record, preserving order history and recipes. Changes do not rewrite placed orders.',
   noNewProduct:

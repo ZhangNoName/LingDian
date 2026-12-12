@@ -23,6 +23,16 @@ test('cash payment commits ingredients in the status transaction and repeat conf
   assert.deepEqual(f.events, ['commit', 'status']); assert.equal(f.order.status, 'PAID');
 });
 
+test('a cash payment cannot consume an expired hold while the expiry worker catches up', async () => {
+  const f = fixture();
+  Object.assign(f.order, { stockExpiresAt: new Date(0) });
+  await assert.rejects(f.service.updateOrderStatus('o', { status: 'PAID' }), { status: 409 });
+  assert.equal(f.order.status, 'PENDING_PAYMENT');
+  assert.deepEqual(f.events, []);
+  await f.service.updateOrderStatus('o', { status: 'TIMED_OUT' });
+  assert.deepEqual(f.events, ['release', 'status']);
+});
+
 test('a committed READY transition queues pickup notification once', async () => {
   const events: string[] = [];
   const f = fixture(false, {

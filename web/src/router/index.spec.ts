@@ -5,15 +5,26 @@ import { router } from './index'
 describe('merchant router', () => {
   it('registers only implemented business modules by default', () => {
     expect(router.hasRoute('dashboard')).toBe(true)
+    expect(router.resolve('/pos').meta.public).toBeFalsy()
+    expect(router.resolve('/pos/display').meta.public).toBe(true)
+    expect(router.resolve('/pos/display').matched).toHaveLength(1)
     expect(router.hasRoute('stores')).toBe(true)
     expect(router.hasRoute('products')).toBe(true)
     expect(router.hasRoute('orders')).toBe(true)
     expect(router.hasRoute('warehouse')).toBe(true)
     expect(router.hasRoute('settings')).toBe(true)
 
-    for (const route of ['members', 'marketing', 'analytics', 'finance']) {
+    for (const route of ['members', 'marketing', 'finance']) {
       expect(router.hasRoute(route)).toBe(false)
     }
+  })
+
+  it('registers business analytics inside the authenticated merchant layout by default', () => {
+    const analytics = router.resolve('/analytics')
+    expect(analytics.name).toBe('analytics')
+    expect(analytics.matched).toHaveLength(2)
+    expect(analytics.meta.title).toBe('经营分析')
+    expect(analytics.meta.public).toBeFalsy()
   })
 
   it('sends unknown direct links through the safe fallback route', () => {

@@ -19,4 +19,12 @@ describe('dashboard actions', () => {
     expect(navigationItems.map((item) => item.to)).not.toContain('/members')
     expect(createNavigationItems(true).map((item) => item.to)).toContain('/members')
   })
+
+  it.each([false, true])('shows business analytics once after inventory with planned modules set to %s', (planned) => {
+    const items = createNavigationItems(planned)
+    const inventory = items.findIndex((item) => item.to === '/warehouse')
+    expect(items[inventory + 1]).toMatchObject({ to: '/analytics', label: '经营分析' })
+    expect(items[inventory + 2]?.to).toBe('/settings')
+    expect(items.filter((item) => item.to === '/analytics')).toHaveLength(1)
+  })
 })

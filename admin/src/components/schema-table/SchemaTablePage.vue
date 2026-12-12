@@ -4,7 +4,7 @@ import { Button } from '@lingdian/console-ui/button'
 import { Skeleton } from '@lingdian/console-ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@lingdian/console-ui/table'
 import { Refresh, Search } from '@lingdian/icons/admin'
-import { computed, ref, useId, useSlots, watch } from 'vue'
+import { computed, shallowRef, useId, useSlots, watchEffect } from 'vue'
 import { columnKey, createResetPatch, formatCellValue, getByDataIndex } from './schema'
 import SchemaPaginationControls from './SchemaPagination.vue'
 import SchemaSearchForm from './SchemaSearchForm.vue'
@@ -37,10 +37,10 @@ const emit = defineEmits<{
   'page-size-change': [pageSize: number]
 }>()
 
-const formatted = ref<Record<string, string>>({})
+const formatted = shallowRef<Record<string, string>>({})
 const slots = useSlots()
 const filterFormId = useId()
-let formattingSequence = 0
+const expandFilters = !window.matchMedia?.('(max-width: 900px), (max-height: 540px)').matches
 const visibleColumns = computed(() => props.columns.filter((column) => !column.hidden))
 const minimumTableWidth = computed(() => visibleColumns.value.reduce((width, column) => width + columnWidth(column), 0))
 
@@ -80,16 +80,19 @@ function formattedKey(rowIndex: number, column: SchemaColumn<Row>): string {
   return `${rowIndex}:${columnKey(column)}`
 }
 
-async function refreshFormattedValues(): Promise<void> {
-  const sequence = ++formattingSequence
+watchEffect((onCleanup) => {
+  formatted.value = {}
+  if (props.loading || props.error || !props.data.length) return
+  const columns = visibleColumns.value.filter((column) =>
+    !(column.slot && slots[`cell-${column.slot}`]) && !slots[`cell-${columnKey(column)}`],
+  )
+  let current = true
+  onCleanup(() => { current = false })
   const next: Record<string, string> = {}
-  await Promise.all(props.data.flatMap((row, rowIndex) => visibleColumns.value.map(async (column) => {
+  void Promise.all(props.data.flatMap((row, rowIndex) => columns.map(async (column) => {
     next[formattedKey(rowIndex, column)] = await formatCellValue(column, row, undefined, rowIndex)
-  })))
-  if (sequence === formattingSequence) formatted.value = next
-}
-
-watch([() => props.data, () => props.columns], refreshFormattedValues, { immediate: true, deep: true })
+  }))).then(() => { if (current) formatted.value = next })
+})
 </script>
 
 <template>
@@ -97,6 +100,7 @@ watch([() => props.data, () => props.columns], refreshFormattedValues, { immedia
     <SchemaSearchForm
       v-if="hasSearchColumns"
       :form-id="filterFormId"
+      :default-expanded="expandFilters"
       :columns="columns"
       :query="query"
       @update:query="emit('update:query', $event)"
@@ -128,9 +132,11 @@ watch([() => props.data, () => props.columns], refreshFormattedValues, { immedia
     </Alert>
 
     <span v-if="loading" role="status" class="sr-only">正在加载…</span>
-    <div class="schema-table-page__table" data-scroll-owner="table" :aria-busy="loading">
+    <div v-if="!error" class="schema-table-page__table" data-scroll-owner="table" :aria-busy="loading">
       <Table
         class="schema-data-table"
+        role="region"
+        aria-label="查询结果"
         container-class="schema-data-table__scroll"
         :table-style="{ minWidth: `${minimumTableWidth}px` }"
       >
@@ -198,7 +204,7 @@ watch([() => props.data, () => props.columns], refreshFormattedValues, { immedia
       </Table>
     </div>
 
-    <footer class="schema-table-page__pagination">
+    <footer v-if="!error" class="schema-table-page__pagination">
       <SchemaPaginationControls
         :pagination="pagination"
         :loading="loading"

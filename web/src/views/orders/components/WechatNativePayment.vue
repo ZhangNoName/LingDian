@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { toDataURL } from 'qrcode'
 import { Button } from '@lingdian/console-ui/button'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@lingdian/console-ui/card'
@@ -10,7 +10,7 @@ import { createMerchantWechatNativePayment, getMerchantWechatNativePayment } fro
 import { useOrderLocale } from '../use-order-locale'
 
 const props = defineProps<{ orderId: string; disabled: boolean }>()
-const emit = defineEmits<{ started: []; updated: [] }>()
+const emit = defineEmits<{ started: []; updated: []; code: [image: string]; creating: [busy: boolean] }>()
 const { t, money, date } = useOrderLocale()
 
 const payment = ref<MerchantWechatNativePayment>()
@@ -26,6 +26,8 @@ let ticker: ReturnType<typeof setInterval> | undefined
 const hasExpired = computed(() => Boolean(payment.value?.expires_at && Date.parse(payment.value.expires_at) <= clock.value))
 const canGenerate = computed(() => payment.value?.state === 'AVAILABLE' || payment.value?.state === 'EXPIRED')
 const visibleCode = computed(() => payment.value?.state === 'WAITING' && !hasExpired.value && image.value)
+watch(visibleCode, code => emit('code', code || ''))
+watch(creating, busy => emit('creating', busy), { flush: 'sync' })
 
 async function refresh(create = false) {
   if (inFlight || disposed) return
@@ -36,7 +38,10 @@ async function refresh(create = false) {
     const result = await (create ? createMerchantWechatNativePayment : getMerchantWechatNativePayment)(props.orderId)
     if (disposed) return
     failed.value = false
-    if (result.state === 'ORDER_UPDATED') emit('updated')
+    if (result.state === 'ORDER_UPDATED') {
+      creating.value = false
+      emit('updated')
+    }
     if (result.state === 'WAITING' || result.state === 'EXPIRED') emit('started')
     if (result.code_url !== payment.value?.code_url || (!image.value && result.code_url)) {
       const png = result.code_url ? await toDataURL(result.code_url, { width: 320, margin: 4 }) : ''

@@ -32,7 +32,7 @@
           </template>
         </AppHeader>
         <main class="min-h-0 flex-1 overflow-y-auto px-(--console-gutter) py-(--console-gutter)">
-          <div class="mx-auto min-w-0 max-w-(--console-content-width)">
+          <div class="mx-auto min-w-0 max-w-(--console-content-width)" :class="{ 'h-full': route.name === 'pos' }">
             <ContentSkeleton v-if="loadingStores && !accountPage" :label="locale === 'en-US' ? 'Loading stores…' : '正在加载门店…'"
               :layout="route.name === 'dashboard' ? 'dashboard' : route.name === 'settings' || route.name === 'stores' ? 'cards' : 'list'" />
             <div v-else-if="!storeReady && !accountPage" class="rounded-xl border bg-card p-8 text-sm" role="status">

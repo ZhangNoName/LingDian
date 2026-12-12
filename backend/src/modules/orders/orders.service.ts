@@ -6,7 +6,8 @@ import {
   Optional,
 } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
-import { orderPaymentRequired } from '../../config/order-payment';
+import { priceOrder } from './order-pricing';
+import { posAttempt, type PosAttempt } from './pos-attempt';
 import {
   OrderSource,
   Prisma,
@@ -16,7 +17,7 @@ import { CreateOrderDto } from './dto/create-order.dto';
 import { QueryOrdersDto } from './dto/query-orders.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { AddressesService } from '../addresses/addresses.service';
-import { isDirectCustomerOrder, type UserAddress } from '@lingdian/contracts';
+import { isDirectCustomerOrder, type PosOrderInput, type PosQuote, type PosQuoteInput, type UserAddress } from '@lingdian/contracts';
 import { IntegrationOutboxService } from '../integrations/integration-outbox.service';
 import { StoreContextResolver } from '../stores/store-context.resolver';
 import { OrderStockService } from '../inventory/order-stock.service';
@@ -25,7 +26,6 @@ import {
   amountToCents,
   assertManualOrderTransition,
   BLOCKING_ORDER_PAYMENT_STATUSES,
-  centsToAmount,
   formatDeliveryAddress,
   isDeletableOrderStatus,
   isPendingPaymentTermination,
@@ -43,12 +43,7 @@ const NOOP_INTEGRATION_OUTBOX = {
   kick: () => undefined,
 } as Pick<IntegrationOutboxService, 'enqueueOrderCreated' | 'kick'>;
 
-const checkoutPriceChanged = () => new ConflictException({
-  message: '订单金额已更新，请核对后重新提交。',
-  data: { reason: 'APP_CHECKOUT_PRICE_CHANGED' },
-});
-
-const appAddressChanged = () => new ConflictException({
+const checkoutAddressChanged = () => new ConflictException({
   message: '收货地址已更新，请核对后重新提交。',
   data: { reason: 'APP_CHECKOUT_ADDRESS_CHANGED' },
 });
@@ -66,232 +61,75 @@ export class OrdersService {
     private readonly localPrinters?: LocalPrintersService,
   ) {}
 
-  async createOrder(
+  async quotePosOrder(storeId: string, body: PosQuoteInput): Promise<PosQuote> {
+    const { orderItems, payableCents } = await priceOrder(this.prisma, this.stores, storeId, body, 'POS');
+    return {
+      payableCents,
+      items: orderItems.map(({ skuId, productName, skuName, quantity, subtotal }) => {
+        const subtotalCents = amountToCents(subtotal);
+        return { skuId, productName, skuName, quantity, unitCents: subtotalCents / quantity, subtotalCents };
+      }),
+    };
+  }
+
+  createPosOrder(storeId: string, body: PosOrderInput, operatorId: string) {
+    return this.checkout({ ...body, storeId, paymentChannel: 'cash' }, 'POS', undefined, posAttempt(storeId, body, operatorId));
+  }
+
+  createOrder(
     body: CreateOrderDto,
     customerUserId?: string,
-    orderSource: OrderSource = OrderSource.MINIAPP,
+    orderSource: Exclude<OrderSource, 'POS'> = OrderSource.MINIAPP,
+  ) {
+    return this.checkout(body, orderSource, customerUserId);
+  }
+
+  private async checkout(
+    body: CreateOrderDto,
+    orderSource: OrderSource,
+    customerUserId?: string,
+    pos?: PosAttempt,
   ) {
     const storeId = this.stores.resolveRequestedStoreId(body.storeId);
-    const existingOrder = await this.findIdempotentOrder(
-      this.prisma,
-      storeId,
-      customerUserId,
-      body.clientRequestId,
-    );
-    if (existingOrder) return mapOrderDetail(existingOrder);
+    const findDuplicate = (client: Prisma.TransactionClient) => pos
+      ? pos.findPrevious(client)
+      : this.findIdempotentOrder(client, storeId, customerUserId, body.clientRequestId);
+    if (!pos) {
+      const existingOrder = await findDuplicate(this.prisma);
+      if (existingOrder) return mapOrderDetail(existingOrder);
+    }
     const directCustomerOrder = isDirectCustomerOrder(orderSource);
     if (directCustomerOrder && body.paymentChannel && body.paymentChannel !== 'cash') {
       throw new BadRequestException(orderSource === 'APP' ? 'App 订单仅支持线下支付。' : '小程序订单仅支持线下支付。');
     }
 
-    const mobileAttemptUserId = orderSource === 'APP' && body.clientRequestId ? customerUserId : undefined;
-    const addressRevision = orderSource === 'APP' ? body.expectedAddressUpdatedAt : undefined;
-    const initialDelivery = mobileAttemptUserId ? undefined : await this.resolveDelivery(body, customerUserId, addressRevision);
-    const normalizedItems = body.items.map((item) => {
-      const skuId = item.skuId ?? item.sku_id;
-
-      return {
-        ...item,
-        skuId: skuId ? String(skuId) : undefined,
-      };
-    });
-
-    if (normalizedItems.some((item) => !item.skuId)) {
-      throw new BadRequestException('sku_id cannot be empty');
-    }
-
+    const addressRevision = directCustomerOrder ? body.expectedAddressUpdatedAt : undefined;
+    const attemptUserId = (orderSource === 'APP' || addressRevision) && body.clientRequestId ? customerUserId : undefined;
+    const initialDelivery = attemptUserId ? undefined : await this.resolveDelivery(body, customerUserId, addressRevision);
     const result = await this.prisma.$transaction(async (tx) => {
-      if (mobileAttemptUserId) {
+      if (attemptUserId) {
         // A retry waits for the previous checkout to commit before it checks inventory and availability.
-        await tx.$queryRaw(Prisma.sql`SELECT id FROM users WHERE id = ${mobileAttemptUserId} FOR UPDATE`);
+        await tx.$queryRaw(Prisma.sql`SELECT id FROM users WHERE id = ${attemptUserId} FOR UPDATE`);
       }
-      const duplicateOrder = await this.findIdempotentOrder(
-        tx,
-        storeId,
-        customerUserId,
-        body.clientRequestId,
-      );
+      const duplicateOrder = await findDuplicate(tx);
       if (duplicateOrder) return mapOrderDetail(duplicateOrder);
 
-      const delivery = mobileAttemptUserId ? await this.resolveDelivery(body, mobileAttemptUserId, addressRevision, tx) : initialDelivery;
-      const customer = await this.resolveCustomer(tx, body, customerUserId, delivery?.address);
-      const store = await this.stores.resolveCurrentStore(tx, storeId);
-      const serviceEnabled = body.orderType === 'dine_in'
-        ? store.dineInEnabled
-        : body.orderType === 'takeout'
-          ? store.takeoutEnabled
-          : store.pickupEnabled;
-      if (store.status !== 'OPEN' || serviceEnabled === false) {
-        throw new BadRequestException('Store is not available');
-      }
-      const skuIds = [...new Set(normalizedItems.map((item) => item.skuId as string))];
-      const skus = await tx.productSKU.findMany({
-        where: {
-          id: {
-            in: skuIds,
-          },
-          isActive: true,
-          product: {
-            storeId,
-          },
-        },
-        include: {
-          product: {
-            include: {
-              selectionBindings: {
-                where: { isEnabled: true, group: { storeId, isActive: true } },
-                include: { group: true },
-              },
-            },
-          },
-          selectionBindings: {
-            where: { isEnabled: true, group: { storeId, isActive: true } },
-            include: { group: true },
-          },
-        },
-      });
-
-      if (skus.length !== skuIds.length) {
-        throw new NotFoundException('Some SKUs do not exist');
-      }
-
-      const selectionOptionIds = [...new Set(normalizedItems.flatMap((item) =>
-        item.selections?.map((selection) => selection.selectionOptionId) ?? [],
-      ))];
-      const selectionOptions = selectionOptionIds.length
-        ? await tx.selectionOption.findMany({
-            where: {
-              id: {
-                in: selectionOptionIds,
-              },
-              group: { storeId, isActive: true },
-              OR: [{ referencedSkuId: null }, { referencedSku: { product: { storeId } } }],
-              isActive: true,
-            },
-            include: {
-              group: true,
-              referencedSku: { include: { product: true } },
-            },
-          })
-        : [];
-
-      if (selectionOptions.length !== selectionOptionIds.length) {
-        throw new NotFoundException('Some selection options do not exist');
-      }
-
-      const skuMap = new Map(skus.map((sku) => [sku.id, sku]));
-      const selectionOptionMap = new Map(
-        selectionOptions.map((option) => [option.id, option]),
+      const delivery = attemptUserId ? await this.resolveDelivery(body, attemptUserId, addressRevision, tx) : initialDelivery;
+      const customer = pos ? { name: '到店顾客', mobile: '' } : await this.resolveCustomer(tx, body, customerUserId, delivery?.address);
+      const { orderItems, stockLines, totalAmount, paymentRequired } = await priceOrder(
+        tx, this.stores, storeId, body, orderSource,
       );
-
-      let totalAmountInCents = 0;
-      const orderItems = [];
-      const stockLines: { skuId: string; quantity: number }[] = [];
-
-      for (const item of normalizedItems) {
-        const sku = skuMap.get(item.skuId as string);
-
-        if (!sku) {
-          throw new NotFoundException('Some SKUs do not exist');
-        }
-
-        if (sku.product.status !== 'ACTIVE') {
-          throw new BadRequestException('Product is not available');
-        }
-
-        stockLines.push({ skuId: sku.id, quantity: item.quantity });
-        const allowedGroups = new Map(
-          [...sku.product.selectionBindings, ...sku.selectionBindings]
-            .map((binding) => [binding.groupId, binding.group] as const),
-        );
-        const selectionCounts = new Map<string, number>();
-
-        const selectionSnapshots = (item.selections ?? []).map((selection) => {
-          const option = selectionOptionMap.get(selection.selectionOptionId);
-
-          if (!option) {
-            throw new NotFoundException('Some selection options do not exist');
-          }
-
-          const group = allowedGroups.get(option.groupId);
-          if (!group || (selection.selectionGroupId && selection.selectionGroupId !== option.groupId)) {
-            throw new BadRequestException('Selection option is not available for this SKU');
-          }
-
-          const quantity = selection.quantity ?? 1;
-          if (option.optionType === 'VARIANT') {
-            if (!option.referencedSkuId || !option.referencedSku?.isActive || option.referencedSku.product.storeId !== storeId || option.referencedSku.product.status !== 'ACTIVE') {
-              throw new BadRequestException('Selected component is not available for this store');
-            }
-            stockLines.push({ skuId: option.referencedSkuId, quantity: quantity * item.quantity });
-          }
-          selectionCounts.set(option.groupId, (selectionCounts.get(option.groupId) ?? 0) + quantity);
-
-          return {
-            selectionGroupId: option.groupId,
-            selectionOptionId: option.id,
-            groupNameSnapshot: option.group.name,
-            optionNameSnapshot: option.name,
-            optionType: option.optionType,
-            referencedSkuId: option.referencedSkuId,
-            referencedSkuName: option.referencedSku?.skuName ?? null,
-            priceDelta: centsToAmount(amountToCents(option.priceDelta) * quantity),
-            quantity,
-          };
-        });
-
-        for (const group of allowedGroups.values()) {
-          const selected = selectionCounts.get(group.id) ?? 0;
-          const minimum = Math.max(group.minSelect, group.isRequired ? 1 : 0);
-          if (selected < minimum || selected > group.maxSelect || (group.selectionMode === 'SINGLE' && selected > 1)) {
-            throw new BadRequestException(`Invalid selection count for ${group.name}`);
-          }
-        }
-
-        const unitPriceInCents = amountToCents(sku.price);
-        const selectionPriceInCents = selectionSnapshots.reduce(
-          (sum, selection) => sum + amountToCents(selection.priceDelta),
-          0,
-        );
-        if (directCustomerOrder && item.expectedUnitCents != null && item.expectedUnitCents !== unitPriceInCents + selectionPriceInCents) {
-          throw checkoutPriceChanged();
-        }
-        const subtotalInCents = (unitPriceInCents + selectionPriceInCents) * item.quantity;
-        if (subtotalInCents < 0) throw new BadRequestException('Order item subtotal cannot be negative');
-        totalAmountInCents += subtotalInCents;
-
-        orderItems.push({
-          productId: sku.productId,
-          skuId: sku.id,
-          productName: sku.product.name,
-          skuName: sku.skuName,
-          unitPrice: centsToAmount(unitPriceInCents),
-          quantity: item.quantity,
-          subtotal: centsToAmount(subtotalInCents),
-          remark: item.remark,
-          selections: {
-            create: selectionSnapshots,
-          },
-        });
-      }
-
-      const totalAmount = centsToAmount(totalAmountInCents);
-      const paymentRequired = !directCustomerOrder || orderPaymentRequired();
-      const payableCents = paymentRequired ? totalAmountInCents : 0;
-      if (directCustomerOrder && body.expectedPayableCents != null && body.expectedPayableCents !== payableCents) {
-        throw checkoutPriceChanged();
-      }
       const initialStatus = paymentRequired ? 'PENDING_PAYMENT' : 'PREPARING';
       const pickup = await allocatePickupCode(tx, { storeId, orderSource });
       const order = await tx.order.create({
         data: {
-          orderNo: `LD${Date.now()}${randomBytes(4).toString('hex').toUpperCase()}`,
+          orderNo: pos?.orderNo ?? `LD${Date.now()}${randomBytes(4).toString('hex').toUpperCase()}`,
           storeId,
           orderSource,
           pickupCode: pickup.pickupCode,
           pickupBusinessDate: pickup.pickupBusinessDate,
           customerUserId,
-          clientRequestId: customerUserId ? body.clientRequestId : undefined,
+          clientRequestId: pos?.fingerprint ?? (customerUserId ? body.clientRequestId : undefined),
           customerName: customer.name,
           customerMobile: customer.mobile,
           deliveryAddress: delivery?.snapshot,
@@ -312,6 +150,7 @@ export class OrdersService {
               {
                 fromStatus: null,
                 toStatus: 'CREATING',
+                operatorName: pos?.operatorId,
                 note: 'Order created',
               },
               {
@@ -325,7 +164,7 @@ export class OrdersService {
         include: ORDER_DETAIL_INCLUDE,
       });
 
-      const actor = customerUserId ?? 'order:customer';
+      const actor = pos?.operatorId ?? customerUserId ?? 'order:customer';
       const stockExpiresAt = await this.stock.reserve(tx, order, stockLines, actor);
       if (stockExpiresAt) {
         if (paymentRequired) {
@@ -341,12 +180,7 @@ export class OrdersService {
       return mapOrderDetail(order);
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }).catch(async (error: unknown) => {
       if (this.isUniqueConstraintError(error)) {
-        const duplicateOrder = await this.findIdempotentOrder(
-          this.prisma,
-          storeId,
-          customerUserId,
-          body.clientRequestId,
-        );
+        const duplicateOrder = await findDuplicate(this.prisma);
         if (duplicateOrder) return mapOrderDetail(duplicateOrder);
       }
       throw error;
@@ -409,11 +243,11 @@ export class OrdersService {
     if (!body.addressId) throw new BadRequestException('Delivery address is required.');
     if (!customerUserId) throw new BadRequestException('An authenticated customer is required for delivery.');
     const address = await this.addresses.findOwnedAddress(customerUserId, body.addressId, tx).catch((error: unknown) => {
-      if (expectedUpdatedAt && error instanceof NotFoundException) throw appAddressChanged();
+      if (expectedUpdatedAt && error instanceof NotFoundException) throw checkoutAddressChanged();
       throw error;
     });
     if (expectedUpdatedAt && new Date(address.updatedAt).getTime() !== new Date(expectedUpdatedAt).getTime()) {
-      throw appAddressChanged();
+      throw checkoutAddressChanged();
     }
     return { address, snapshot: formatDeliveryAddress(address) };
   }
@@ -462,17 +296,22 @@ export class OrdersService {
     let notifyPickup = false;
 
     await this.prisma.$transaction(async (tx) => {
+      const now = new Date();
+      if (collectCash && order.stockExpiresAt && order.stockExpiresAt <= now) {
+        throw new ConflictException('原料预占已过期，无法收款，请重新点餐。');
+      }
       const updated = await tx.order.updateMany({
         where: {
           id: orderId,
           status: order.status,
           paymentChannel: order.paymentChannel,
           isDeleted: false,
+          ...(collectCash && { OR: [{ stockExpiresAt: null }, { stockExpiresAt: { gt: now } }] }),
           ...this.queries.scopeWhere(scope),
         },
         data: {
           status: targetStatus,
-          ...orderStatusTimestampPatch(targetStatus),
+          ...orderStatusTimestampPatch(targetStatus, now),
         },
       });
       if (updated.count !== 1) {

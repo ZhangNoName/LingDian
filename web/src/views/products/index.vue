@@ -9,7 +9,8 @@ import { extendedTablePageSizes } from '@/components/table/page-size'
 import TableAction from '@/components/table/TableAction.vue'
 import { Settings } from '@lingdian/icons/web'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useMediaQuery } from '@vueuse/core'
+import { useRoute, useRouter } from 'vue-router'
 import { Badge } from '@lingdian/console-ui/badge'
 import { catalogStatusBadge } from './catalog-lifecycle'
 import { Button } from '@lingdian/console-ui/button'
@@ -52,6 +53,7 @@ const active = ref<ProductRecord | null>(null),
   configLoading = ref(false),
   choices = ref<Array<{ value: string; label: string }>>([])
 const productList = ref<HTMLElement>()
+const desktop = useMediaQuery('(min-width: 48rem)')
 let configTrigger: HTMLElement | undefined
 const dirty = computed(() => filters.keyword.trim() !== state.value.keyword || filters.type !== state.value.type)
 const pageCount = computed(() => Math.max(1, Math.ceil(total.value / state.value.pageSize)))
@@ -224,7 +226,6 @@ onBeforeUnmount(() => {
         <Button type="button" variant="ghost" :disabled="loading" @click="reset">{{ t('reset') }}</Button>
       </ListToolbar>
       <p v-if="saved" role="status" class="px-4 pt-3 text-sm text-emerald-700">{{ t('saved') }}</p>
-      <p v-if="dirty" role="status" class="px-4 pt-3 text-sm text-amber-800">{{ t('dirty') }}</p>
       <ContentSkeleton v-if="loading" :label="t('loading')" class="m-4" />
       <div v-else-if="loadError" role="alert" class="p-8 text-sm">
         <p>{{ t('loadFailed') }}</p>
@@ -232,7 +233,7 @@ onBeforeUnmount(() => {
       </div>
       <p v-else-if="!products.length" class="p-8 text-center text-sm text-muted-foreground">{{ t('empty') }}</p>
       <div v-else>
-        <Table framed container-class="mx-4 mt-4 hidden md:block" tabindex="0" :aria-label="t('title')" class="border-collapse text-start">
+        <Table v-if="desktop" framed container-class="mx-4 mt-4" tabindex="0" :aria-label="t('title')" class="border-collapse text-start">
           <thead>
             <tr>
               <th>{{ t('product') }}</th>
@@ -271,7 +272,7 @@ onBeforeUnmount(() => {
             </tr>
           </tbody>
         </Table>
-        <ul class="table-scroll divide-y md:hidden">
+        <ul v-else class="table-scroll divide-y" :aria-label="t('title')">
           <li v-for="product in products" :key="product.id" class="grid gap-3 p-4 text-sm">
             <div class="flex justify-between gap-3">
               <div class="min-w-0">
@@ -311,11 +312,6 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </Card>
-    <footer>
-      <RouterLink class="inline-block text-sm text-primary" to="/warehouse?view=recipes">
-        {{ t('recipeLink') }}
-      </RouterLink>
-    </footer>
     <CategoryManager v-model:open="categoriesOpen" :store-id="merchantStore.selectedId.value" @changed="load()" />
     <NewProductDialog v-model:open="newProductOpen" :store-id="merchantStore.selectedId.value" @saved="created" />
     <ProductConfigDialog

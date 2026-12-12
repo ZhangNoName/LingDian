@@ -97,10 +97,14 @@ export function useCart(storeId?: string) {
   if (!context) throw new Error('Shopping cart provider missing');
   const { ready, records, owner, loadFailed, writeFailed, load, update } = context;
   const cart = ready && records && storeId ? storeCart(records, owner, storeId) : emptyCart;
-  const scoped = (change: (cart: CartRecord) => CartRecord, required?: boolean) => {
+  const scoped = useCallback((change: (cart: CartRecord) => CartRecord, required?: boolean) => {
     if (!storeId) throw new Error('请先打开门店菜单。');
     return update(storeId, change, required);
-  };
+  }, [storeId, update]);
+  const add = useCallback((line: CartLineInput) => {
+    if (line.storeId !== storeId) throw new Error('商品不属于当前门店。');
+    void scoped((current) => addCartLine(current, { ...line, id: randomUUID(), selectionKey: cartSelectionKey(line) }));
+  }, [storeId, scoped]);
   return {
     lines: cart.lines, mode: cart.mode, ready: ready && !!storeId, loadFailed, writeFailed, load,
     flush: () => scoped((current) => current, true),
@@ -110,10 +114,7 @@ export function useCart(storeId?: string) {
       void scoped((current) => ({ ...current, lines: current.lines.flatMap((line) => line.id !== id ? [line]
         : quantity > 0 ? [{ ...line, quantity: Math.min(quantity, maxCartQuantity) }] : []) }));
     },
-    add: (line: CartLineInput) => {
-      if (line.storeId !== storeId) throw new Error('商品不属于当前门店。');
-      void scoped((current) => addCartLine(current, { ...line, id: randomUUID(), selectionKey: cartSelectionKey(line) }));
-    },
+    add,
     replace: (id: string, selection: CartSelection) => {
       void scoped((current) => replaceCartLine(current, id, selection, randomUUID()));
     },

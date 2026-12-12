@@ -27,7 +27,8 @@ import type { OrderMessageKey } from './messages'
 const route = useRoute(), router = useRouter(), { locale, t, status, type, channel, money } = useOrderLocale()
 const state = ref(parseOrderState(route.query)), filters = reactive({ keyword: '', status: '' as OrderFilterState['status'], orderType: '' as OrderFilterState['orderType'], paymentChannel: '' as OrderFilterState['paymentChannel'], from: '', to: '' })
 const listPanel = ref<HTMLElement>()
-const filtersOpen = ref(false), loading = ref(true), error = ref<OrderMessageKey>(), notice = ref<OrderMessageKey>()
+const filtersOpen = ref(false), loading = ref(true), error = ref<OrderMessageKey>()
+const copyFailed = ref(false), feedback = ref<'saved' | 'deleted'>()
 const orders = ref<OrderListItem[]>([]), total = ref(0), summary = ref<OrderSummaryResponse>()
 const detailOpen = ref(false), detailLoading = ref(false), detailError = ref(false), activeOrder = ref<OrderDetail | null>(null), actionNote = ref(''), savingStatus = ref<OrderStatus | null>(null), deleting = ref(false), actionError = ref(false)
 const actionSelection = ref<{ id: string; action: OrderQuickAction }>()
@@ -56,6 +57,7 @@ const metrics = computed<OrderSummaryMetric[]>(() => {
 })
 let listSequence = 0, detailSequence = 0, lastList = '', selectedId = '', disposed = false
 async function load(refresh = true) {
+  copyFailed.value = false
   const current = ++listSequence; loading.value = true; error.value = undefined
   const query = { ...state.value, dateRange: [] as [] }
   try {
@@ -142,7 +144,6 @@ async function refreshAfterPayment() {
   const id = selectedId
   await Promise.all([loadDetail(), load()])
   if (id === selectedId && quickAction.value?.value === 'WECHAT_PAYMENT' && activeOrder.value?.status === 'PAID') {
-    notice.value = 'saved'
     closeDetail(false)
   }
 }
@@ -150,24 +151,31 @@ async function saveStatus(target: OrderStatus) {
   const order = activeOrder.value
   if (!order || busy.value || actionError.value || !detailActions.value.some(action => action.value === target)) return
   const id = order.id, closeAfterSave = !!quickAction.value
-  savingStatus.value = target; actionError.value = false; notice.value = undefined
+  savingStatus.value = target; actionError.value = false; feedback.value = undefined
   try {
     const updated = await updateMerchantOrderStatus(order, target, actionNote.value.trim())
     if (disposed) return
     if (activeOrder.value?.id === id) { activeOrder.value = updated; actionNote.value = '' }
-    notice.value = 'saved'; await load()
+    feedback.value = 'saved'; await load()
     if (closeAfterSave && id === selectedId && !disposed) await navigate({ ...state.value, orderId: '' })
   } catch { if (!disposed) actionError.value = true }
   finally { savingStatus.value = null }
 }
 async function remove() {
   if (!activeOrder.value || busy.value || !canDeleteOrderStatus(activeOrder.value.status)) return
-  const id = activeOrder.value.id; deleting.value = true; actionError.value = false; notice.value = undefined
-  try { const updated = await deleteMerchantOrder(id); if (disposed) return; if (activeOrder.value?.id === id) activeOrder.value = updated; notice.value = 'deleted'; await load() }
+  const id = activeOrder.value.id; deleting.value = true; actionError.value = false; feedback.value = undefined
+  try { const updated = await deleteMerchantOrder(id); if (disposed) return; if (activeOrder.value?.id === id) activeOrder.value = updated; feedback.value = 'deleted'; await load() }
   catch { if (!disposed) actionError.value = true }
   finally { deleting.value = false }
 }
-async function copyLink() { try { await navigator.clipboard.writeText(window.location.href); notice.value = 'copied' } catch { notice.value = 'copyFailed' } }
+async function copyLink() {
+  copyFailed.value = false
+  try {
+    await navigator.clipboard.writeText(window.location.href)
+  } catch {
+    copyFailed.value = true
+  }
+}
 watch(() => route.fullPath, () => {
   const next = parseOrderState(route.query), canonical = orderStateQuery(next)
   if (JSON.stringify(Object.entries(route.query).sort()) !== JSON.stringify(Object.entries(canonical).sort())) { void router.replace({ query: canonical }); return }
@@ -183,7 +191,8 @@ watch(() => route.fullPath, () => {
     activeOrder.value = null
     actionNote.value = ''
     detailOpen.value = !!selectedId
-    if (selectedId) { notice.value = undefined; void loadDetail() }
+    feedback.value = undefined
+    if (selectedId) void loadDetail()
   }
 }, { immediate: true })
 onBeforeUnmount(() => { disposed = true; listSequence++; detailSequence++ })
@@ -244,13 +253,13 @@ onBeforeUnmount(() => { disposed = true; listSequence++; detailSequence++ })
           <FilterToggle v-model="filtersOpen" controls="order-filters" class="sm:hidden">
             <Filter aria-hidden="true" />{{ t('filters') }}
           </FilterToggle>
+          <span v-if="copyFailed" role="alert" class="text-sm text-destructive">{{ t('copyFailed') }}</span>
         </template>
-        <Button variant="ghost" type="button" :title="t('queryLinkHint')" @click="copyLink">{{ t('copyLink') }}</Button>
+        <Button variant="ghost" type="button" @click="copyLink">{{ t('copyLink') }}</Button>
         <DataActionButton action="refresh" :label="t('refresh')" :disabled="loading || dirty" @click="load()" />
         <Button type="submit" form="order-filters" variant="outline" :disabled="loading">{{ t('apply') }}</Button>
         <Button type="button" variant="ghost" :disabled="loading" @click="reset">{{ t('reset') }}</Button>
       </ListToolbar>
-      <p v-if="notice" role="status" class="border-t px-4 py-3 text-sm">{{ t(notice) }}</p>
       <div ref="listPanel" tabindex="-1" class="min-w-0 border-t focus-visible:outline-2 focus-visible:-outline-offset-2">
         <ContentSkeleton v-if="loading" :label="t('loading')" class="m-4" />
         <div v-else-if="error" role="alert" class="p-8 text-sm">
@@ -276,7 +285,7 @@ onBeforeUnmount(() => { disposed = true; listSequence++; detailSequence++ })
         </div>
       </div>
     </Card>
-    <OrderDetailDialog :open="detailOpen" :loading="detailLoading" :error="detailError" :action-error="actionError" :feedback="notice === 'saved' || notice === 'deleted' ? t(notice) : undefined" :order="activeOrder" :actions="detailActions" :quick-action="quickAction" :can-delete="canDeleteOrderStatus(activeOrder?.status)" :action-note="actionNote" :saving-status="savingStatus" :deleting="deleting" @update:open="closeDetail" @close-auto-focus="restoreDetailFocus" @update:action-note="actionNote = $event" @change-status="saveStatus" @delete-order="remove" @payment-started="reflectNativePayment" @payment-updated="refreshAfterPayment" @retry="loadDetail" />
+    <OrderDetailDialog :open="detailOpen" :loading="detailLoading" :error="detailError" :action-error="actionError" :feedback="feedback ? t(feedback) : undefined" :order="activeOrder" :actions="detailActions" :quick-action="quickAction" :can-delete="canDeleteOrderStatus(activeOrder?.status)" :action-note="actionNote" :saving-status="savingStatus" :deleting="deleting" @update:open="closeDetail" @close-auto-focus="restoreDetailFocus" @update:action-note="actionNote = $event" @change-status="saveStatus" @delete-order="remove" @payment-started="reflectNativePayment" @payment-updated="refreshAfterPayment" @retry="loadDetail" />
   </section>
 </template>
 <style scoped>

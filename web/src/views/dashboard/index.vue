@@ -12,6 +12,7 @@ import { Button } from '@lingdian/console-ui/button'
 import { Badge } from '@lingdian/console-ui/badge'
 import { statusTagType } from '@/views/orders/order-presentation'
 import { Card } from '@lingdian/console-ui/card'
+import { ComparisonChart } from '@lingdian/console-ui/chart'
 import { Table } from '@lingdian/console-ui/table'
 import { ChevronRight, ClipboardList, History, ShoppingCart, Wallet } from '@lingdian/icons/web'
 import { merchantStore } from '@/auth/merchant-store'
@@ -41,9 +42,13 @@ const metrics = computed(() => {
   ] as const
 })
 const statusBreakdown = computed(() => {
-  const rows = result.value?.statuses.filter(({ status }) => status !== 'DELETED') ?? []
-  const total = rows.reduce((sum, { count }) => sum + count, 0)
-  return rows.map(row => ({ ...row, share: total ? row.count / total : 0 }))
+  const statuses = result.value?.statuses.filter(({ status }) => status !== 'DELETED') ?? []
+  return {
+    total: statuses.reduce((sum, { count }) => sum + count, 0),
+    rows: statuses.map(({ status, count }) => ({
+      name: t(status), value: count, display: number(count), variant: statusTagType(status),
+    })),
+  }
 })
 const tasks = computed(() => [
   { key: 'pendingFulfillmentOrders' as const, route: '/orders' },
@@ -117,7 +122,6 @@ onBeforeUnmount(() => { sequence++ })
         <Button type="button" variant="ghost" :disabled="loading" @click="preset(7)">{{ t('reset') }}</Button>
       </ListToolbar>
     </div>
-    <p v-if="dirty" role="status" class="text-sm text-status-warning-ink">{{ t('dirty') }}</p>
     <ContentSkeleton v-if="loading" :label="t('loading')" layout="dashboard" />
     <Card v-else-if="error" role="alert" class="items-start gap-3 p-6 text-sm">
       <p>{{ t(error) }}</p>
@@ -141,21 +145,15 @@ onBeforeUnmount(() => { sequence++ })
       <div class="grid min-w-0 gap-4 lg:gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Card class="min-w-0 gap-0 p-0">
           <h2 class="border-b px-4 py-3 font-semibold sm:px-5">{{ t('status') }}</h2>
-          <dl class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,4.75rem),1fr))] gap-2 p-4 sm:px-5">
-            <Card v-for="row in statusBreakdown" :key="row.status"
-              class="relative aspect-square min-w-0 items-center justify-center gap-1 rounded-lg bg-muted/25 p-1.5 text-center shadow-none">
-              <dt class="max-w-full">
-                <Badge :variant="statusTagType(row.status)" class="max-w-full whitespace-normal px-1.5 leading-tight">{{ t(row.status) }}</Badge>
-              </dt>
-              <dd class="max-w-full wrap-anywhere font-semibold leading-tight tabular-nums"
-                :class="row.count >= 1000000 ? 'text-sm' : 'text-lg'">
-                {{ number(row.count) }}
-                <span v-if="row.count > 0" aria-hidden="true" class="absolute inset-x-2 bottom-1.5 h-0.5 overflow-hidden rounded-full bg-muted">
-                  <span class="block h-full bg-primary" :style="{ width: `${row.share * 100}%` }" />
-                </span>
-              </dd>
-            </Card>
-          </dl>
+          <div class="px-4 py-2 sm:px-5">
+            <ComparisonChart :rows="statusBreakdown.rows" :max="statusBreakdown.total" :label="t('status')" compact>
+              <template #name="{ index }">
+                <Badge :variant="statusBreakdown.rows[index].variant" class="max-w-full whitespace-normal px-1.5 leading-tight">
+                  {{ statusBreakdown.rows[index].name }}
+                </Badge>
+              </template>
+            </ComparisonChart>
+          </div>
         </Card>
 
         <Card class="min-w-0 gap-0 p-0">

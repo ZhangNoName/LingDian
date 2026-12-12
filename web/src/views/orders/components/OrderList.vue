@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Badge } from '@lingdian/console-ui/badge'
+import { useMediaQuery } from '@vueuse/core'
 import { statusTagType } from '../order-presentation'
 import { Table } from '@lingdian/console-ui/table'
 import { useOrderLocale } from '../use-order-locale'
@@ -8,10 +9,12 @@ import OrderRowActions from './OrderRowActions.vue'
 defineProps<{ orders: OrderListItem[] }>()
 defineEmits<{ detail: [id: string, event: MouseEvent]; action: [id: string, action: OrderQuickAction, trigger: HTMLElement] }>()
 const { t, status, source, type, customer, date, money } = useOrderLocale()
+const desktop = useMediaQuery('(min-width: 48rem)')
 </script>
 <template>
   <Table
-    container-class="hidden focus-visible:outline-2 focus-visible:-outline-offset-2 md:block xl:max-h-[min(38rem,max(10rem,100dvh-30rem))]"
+    v-if="desktop"
+    container-class="focus-visible:outline-2 focus-visible:-outline-offset-2 xl:max-h-[min(38rem,max(10rem,100dvh-30rem))]"
     tabindex="0"
     :aria-label="t('list')"
     class="order-table"
@@ -60,7 +63,7 @@ const { t, status, source, type, customer, date, money } = useOrderLocale()
       </tr>
     </tbody>
   </Table>
-  <ul class="table-scroll divide-y md:hidden" :aria-label="t('list')">
+  <ul v-else class="table-scroll divide-y" :aria-label="t('list')">
     <li v-for="row in orders" :key="row.id" :data-order-id="row.id" class="grid min-w-0 gap-2 p-4 text-sm">
       <div class="flex flex-wrap items-start justify-between gap-2">
         <div class="min-w-0">

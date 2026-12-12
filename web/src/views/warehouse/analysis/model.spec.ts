@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { InventoryReportRow } from '@lingdian/contracts'
-import { analyzeRows, analysisBars, filterAnalysis } from './model'
+import { analyzeRows, analysisQuantities, filterAnalysis } from './model'
 const row = (patch: Partial<InventoryReportRow> = {}): InventoryReportRow => ({
   itemId: 'flour',
   code: 'F',
@@ -37,12 +37,17 @@ it('sorts by exact loss ratios without comparing quantities in different units a
   expect(filterAnalysis(derived, 'ALL', 'LOSS_RATE').map((row) => row.itemId)).toEqual(['large', 'tiny', 'none'])
   expect(derived[0]!.lossRate).toBeGreaterThan(0)
   expect(input[0]).not.toHaveProperty('outflow')
-  const bars = analysisBars(input[1]!)
-  expect(bars.every((bar) => bar.width >= 0 && bar.width <= 100)).toBe(true)
-  expect(bars.find((bar) => bar.key === 'issued')!.width).toBe(100)
-  expect(
-    analysisBars(row({ received: 0, issued: 0, lost: 0, countGain: 0, countLoss: 0 })).every((bar) => bar.width === 0),
-  ).toBe(true)
+})
+it('compares movement quantities for one material without merging gains, losses or zero values', () => {
+  expect(analysisQuantities(row())).toEqual([
+    { key: 'received', value: 2 },
+    { key: 'issued', value: 1.125 },
+    { key: 'lost', value: 0.375 },
+    { key: 'countGain', value: 0.5 },
+    { key: 'countLoss', value: 1.25 },
+  ])
+  const zero = row({ received: 0, issued: 0, lost: 0, countGain: 0, countLoss: 0 })
+  expect(analysisQuantities(zero).map(({ value }) => value)).toEqual([0, 0, 0, 0, 0])
 })
 it('refuses unsafe or invalid derived totals rather than silently returning rounded analysis', () => {
   for (const patch of [

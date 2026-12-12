@@ -5,6 +5,7 @@ import { PasswordService } from './password.service';
 
 const loadBootstrap = () => new Function('path', 'return import(path)')('../../../scripts/auth-bootstrap.lib.mjs') as Promise<{
   bootstrapAccounts(input: { prisma: unknown; env: Record<string, string> }): Promise<unknown>;
+  bootstrapFirstAdministrator(input: { prisma: unknown; env: Record<string, string> }): Promise<unknown>;
   seedLocalMerchant(input: { prisma: unknown; env: NodeJS.ProcessEnv }): Promise<string>;
 }>;
 
@@ -221,6 +222,61 @@ test('bootstrap rejects a phone-identity match whose provider or subject violate
   assert.equal(persistence.identityUpdates, 0);
 });
 
+test('first administrator initialization does not create a merchant and refuses to run twice', async () => {
+  const { bootstrapFirstAdministrator } = await loadBootstrap();
+  const db = createPersistence();
+  const env = Object.fromEntries(Object.entries(environment).filter(([key]) => key.startsWith('AUTH_BOOTSTRAP_SUPER_ADMIN_')));
+  await bootstrapFirstAdministrator({ prisma: db, env });
+  assert.deepEqual(db.roles.map(role => role.role), ['SUPER_ADMIN', 'ADMIN']);
+  assert.equal(db.storeReads, 0);
+  assert.equal(db.mustChange, true);
+  assert.equal(db.auditCount, 1);
+  assert.equal(db.transactionOptions[0]?.isolationLevel, 'Serializable');
+  await assert.rejects(() => bootstrapFirstAdministrator({ prisma: db, env }), /already exists/);
+  assert.equal(db.auditCount, 1);
+});
+
+test('both bootstrap paths create an independent administrator when a WeChat customer uses the same phone', async () => {
+  const { bootstrapFirstAdministrator, bootstrapAccounts } = await loadBootstrap();
+  const phoneIdentity = {
+    provider: 'PHONE', userId: 'customer', verifiedAt: new Date(),
+    phoneE164: '+8613800000001', subject: '+8613800000001',
+    user: { id: 'customer', status: 'ACTIVE', roles: [{ role: 'USER', status: 'ACTIVE' }], identities: [{ provider: 'PHONE' }, { provider: 'WECHAT' }] },
+  };
+  for (const bootstrap of [bootstrapFirstAdministrator, bootstrapAccounts]) {
+    const db = createPersistence({ phoneIdentity });
+    await bootstrap({ prisma: db, env: environment });
+    const admin = db.identities.find(i => i.accountName === environment.AUTH_BOOTSTRAP_SUPER_ADMIN_USERNAME)!;
+    assert.ok(admin.userId && admin.userId !== 'customer');
+    const contact = db.identities.find(i => i.userId === admin.userId && i.provider === 'PHONE')!;
+    assert.equal(contact.subject, 'admin:' + phoneIdentity.phoneE164);
+    assert.equal(contact.phoneE164, null);
+    assert.equal(contact.verifiedAt, null);
+    assert.equal(db.identities.filter(i => i.phoneE164 === phoneIdentity.phoneE164).length, 1);
+    assert.equal(db.identityUpdates, 0);
+    assert.equal(db.roles.some(role => role.userId === 'customer'), false);
+    assert.deepEqual(db.roles.filter(role => role.userId === admin.userId).map(role => role.role), ['SUPER_ADMIN', 'ADMIN']);
+  }
+});
+
+test('another platform contact cannot be reused for a new administrator', async () => {
+  const { bootstrapFirstAdministrator } = await loadBootstrap();
+  const db = createPersistence({ phoneIdentity: {
+    provider: 'PHONE', userId: 'existing', subject: 'admin:+8613800000001', phoneE164: null, verifiedAt: null,
+  } });
+  await assert.rejects(() => bootstrapFirstAdministrator({ prisma: db, env: environment }), /contact already in use/);
+  assert.equal(db.writes, 0);
+});
+
+test('first administrator rejects an existing login without updating its credentials or role', async () => {
+  const { bootstrapFirstAdministrator } = await loadBootstrap();
+  const db = createPersistence({ accountIdentity: {
+    provider: 'ACCOUNT', accountName: environment.AUTH_BOOTSTRAP_SUPER_ADMIN_USERNAME,
+  } });
+  await assert.rejects(() => bootstrapFirstAdministrator({ prisma: db, env: environment }), /login already in use/);
+  assert.equal(db.writes, 0);
+});
+
 function createPersistence(options: {
   transactionFailures?: string[];
   accountIdentity?: Record<string, unknown>;
@@ -237,8 +293,11 @@ function createPersistence(options: {
     transactions: 0,
     storeReads: 0,
     identityUpdates: 0,
+    mustChange: false,
+    auditCount: 0,
     writes: 0,
     roles,
+    identities,
     transactionOptions: [] as Array<{ isolationLevel?: string } | undefined>,
     $transaction: async (work: (tx: unknown) => Promise<unknown>, transactionOptions?: { isolationLevel?: string }) => {
       persistence.transactions += 1;
@@ -258,9 +317,11 @@ function createPersistence(options: {
       },
     },
     authIdentity: {
-      findUnique: async ({ where }: { where: { accountName?: string; phoneE164?: string } }) => {
+      findFirst: async () => identities.find(identity => identity.provider === 'ACCOUNT') ?? null,
+      findUnique: async ({ where }: { where: { accountName?: string; phoneE164?: string; provider_subject?: { provider: string; subject: string } } }) => {
         const identity = identities.find((candidate) =>
           (where.accountName !== undefined && candidate.accountName === where.accountName) ||
+          (where.provider_subject && where.provider_subject.provider === candidate.provider && where.provider_subject.subject === candidate.subject) ||
           (where.phoneE164 !== undefined && candidate.phoneE164 === where.phoneE164),
         );
         return identity ?? null;
@@ -281,7 +342,10 @@ function createPersistence(options: {
         persistence.writes += 1;
         return { id: `user-${++userId}`, status: 'ACTIVE' };
       },
-      update: async () => { persistence.writes += 1; },
+      update: async ({ data }: { data: Record<string, unknown> }) => {
+        if (data.mustChangePassword === true) persistence.mustChange = true;
+        persistence.writes += 1;
+      },
     },
     passwordCredential: {
       findUnique: async () => credential,
@@ -291,6 +355,7 @@ function createPersistence(options: {
       },
     },
     userRoleAssignment: {
+      findFirst: async () => roles.find(row => row.role === 'SUPER_ADMIN' || row.role === 'ADMIN') ?? null,
       findMany: async () => roles,
       deleteMany: async () => { persistence.writes += 1; },
       createMany: async ({ data }: { data: Array<Record<string, unknown>> }) => {
@@ -299,6 +364,7 @@ function createPersistence(options: {
       },
     },
     authSession: { updateMany: async () => { persistence.writes += 1; } },
+    authAuditLog: { create: async () => { persistence.auditCount += 1; } },
   };
 
   return persistence;

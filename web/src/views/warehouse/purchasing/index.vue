@@ -5,17 +5,14 @@ import FilterToggle from '@/components/FilterToggle.vue'
 import MerchantDatePicker from '@/components/MerchantDatePicker.vue'
 import DataActionButton from '@/components/DataActionButton.vue'
 import TablePagination from '@/components/table/TablePagination.vue'
-import TableAction from '@/components/table/TableAction.vue'
+import PurchaseRows from './PurchaseRows.vue'
 import ListToolbar from '@/components/table/ListToolbar.vue'
-import { EyeIcon, Pencil } from '@lingdian/icons/web'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { PurchaseDeliveryFilter, PurchaseRecord, SupplierRecord, ReplenishmentRow } from '@lingdian/contracts'
-import { Badge, type BadgeVariants } from '@lingdian/console-ui/badge'
 import { Button } from '@lingdian/console-ui/button'
 import { Input } from '@lingdian/console-ui/input'
 import { SearchSelectField } from '@lingdian/console-ui/select'
-import { Table } from '@lingdian/console-ui/table'
 import { useWarehouseViewLock } from '@/config/warehouse-view-lock'
 import { purchaseList, supplierList } from '@/services/purchasing'
 import { downloadCsv } from '../report'
@@ -29,7 +26,7 @@ import { usePurchasingLocale, type Key } from './locale'
 import { materialId } from './replenishment-state'
 import { editedCutoff, isCanonicalList, listTarget, parseListState, type PurchasingListState } from './list-state'
 const props = defineProps<{ storeId: string; storeName: string }>(),
-  { t, date, money, number } = usePurchasingLocale(),
+  { t, number } = usePurchasingLocale(),
   route = useRoute(),
   router = useRouter()
 const now = new Date(),
@@ -79,12 +76,6 @@ const statusLabel = (value: PurchasingListState['status']) =>
   t(value === 'ACTIVE' ? 'active' : value === 'ALL' ? 'all' : value)
 const deliveryKey = (value: PurchaseDeliveryFilter): Key =>
   value === 'BEFORE' ? 'beforeDelivery' : value === 'UNDATED' ? 'undatedDelivery' : 'allDelivery'
-const statusVariants = {
-  OPEN: 'info',
-  PARTIAL: 'warning',
-  RECEIVED: 'success',
-  CANCELLED: 'secondary',
-} satisfies Record<PurchaseRecord['status'], BadgeVariants['variant']>
 function outstanding(order: PurchaseRecord) {
   const line = order.lines.find((line) => line.itemId === pendingItemId.value)
   return line
@@ -375,117 +366,24 @@ onBeforeUnmount(() => {
         <Button type="button" variant="ghost" :disabled="loading" @click="resetFilters">{{ t('reset') }}</Button>
       </ListToolbar>
       <p v-if="filterError" role="alert" class="error">{{ t('invalidDelivery') }}</p>
-      <p v-if="dirty" role="status" class="help">{{ t('dirty') }}</p>
-      <p v-if="view === 'orders'" class="help break-words">
-        {{ t('appliedFilters') }}: {{ statusLabel(listState.status) }} · {{ t(deliveryKey(listState.delivery))
-        }}<template v-if="listState.delivery === 'BEFORE'">
-          · {{ date(listState.expectedBefore) }} ({{ timeZone }}) · {{ t('cutoffHint') }}</template
-        ><template v-if="applied"> · {{ applied }}</template>
-      </p>
       <p v-if="saved" role="status" class="text-sm text-emerald-700">{{ t('saved') }}</p>
       <ContentSkeleton v-if="loading" :label="t('loading')" />
       <div v-else-if="failed" role="alert">
         <p>{{ t('failed') }}</p>
         <DataActionButton action="refresh" :label="t('refresh')" @click="load()" />
       </div>
-      <p v-else-if="!total && view === 'orders'" class="help py-8 text-center">{{ t('empty') }}</p>
-      <template v-else-if="view === 'orders'">
-        <Table framed tabindex="0" container-class="hidden md:block" class="border-collapse text-start">
-          <thead>
-            <tr>
-              <th>{{ t('orderNo') }}</th>
-              <th>{{ t('supplier') }}</th>
-              <th>{{ t('status') }}</th>
-              <th>{{ t('orderedCost') }}</th>
-              <th>{{ t('receivedCost') }}</th>
-              <th>{{ t('createdAt') }}</th>
-              <th>{{ t('expectedAt') }}</th>
-              <th v-if="pendingItemId">{{ t('pending') }}</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="order in orders" :key="order.id">
-              <td class="font-medium">{{ order.orderNo }}</td>
-              <td class="break-words">{{ order.supplierName }}</td>
-              <td><Badge :variant="statusVariants[order.status]">{{ t(order.status) }}</Badge></td>
-              <td class="font-semibold tabular-nums">{{ money(order.totalCostCents) }}</td>
-              <td class="tabular-nums">{{ money(order.receivedCostCents) }}</td>
-              <td>{{ date(order.createdAt) }}</td>
-              <td>{{ date(order.expectedAt) }}</td>
-              <td v-if="pendingItemId">{{ outstanding(order) }}</td>
-              <td>
-                <TableAction :icon="EyeIcon" :label="t('details')"
-                  :disabled="dirty || loading"
-                  :aria-label="`${t('details')} ${order.orderNo}`"
-                  @click="open(order.id)" />
-              </td>
-            </tr>
-          </tbody>
-        </Table>
-        <ul class="table-scroll grid gap-3 md:hidden">
-          <li v-for="order in orders" :key="order.id" class="grid gap-3 border p-3 text-sm">
-            <div class="flex justify-between gap-3">
-              <strong class="min-w-0 break-words">{{ order.orderNo }}</strong>
-              <Badge :variant="statusVariants[order.status]">{{ t(order.status) }}</Badge>
-            </div>
-            <p class="break-words">{{ order.supplierName }}</p>
-            <p v-if="pendingItemId" class="break-words">{{ t('pending') }}: {{ outstanding(order) }}</p>
-            <p class="help">{{ t('expectedAt') }}: {{ date(order.expectedAt) }}</p>
-            <p class="tabular-nums">
-              {{ t('orderedCost') }} {{ money(order.totalCostCents) }} · {{ t('receivedCost') }}
-              {{ money(order.receivedCostCents) }}
-            </p>
-            <div class="flex items-center justify-between gap-3">
-              <span class="help">{{ date(order.createdAt) }}</span>
-              <TableAction :icon="EyeIcon" :label="t('details')"
-                :disabled="dirty || loading"
-                :aria-label="`${t('details')} ${order.orderNo}`"
-                @click="open(order.id)" />
-            </div>
-          </li>
-        </ul>
-      </template>
-      <template v-else>
-        <Table framed tabindex="0" container-class="hidden md:block" :aria-label="t('suppliers')" class="border-collapse text-start">
-          <thead>
-            <tr>
-              <th scope="col">{{ t('name') }}</th>
-              <th scope="col">{{ t('code') }}</th>
-              <th scope="col">{{ t('contact') }}</th>
-              <th scope="col">{{ t('note') }}</th>
-              <th scope="col">{{ t('status') }}</th>
-              <th scope="col">{{ t('edit') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-if="!total"><td colspan="6" class="help py-8 text-center">{{ t('empty') }}</td></tr>
-            <tr v-for="record in suppliers" :key="record.id">
-              <th scope="row" class="min-w-32 max-w-56 whitespace-normal break-words font-medium">{{ record.name }}</th>
-              <td class="break-words">{{ record.code }}</td>
-              <td class="min-w-28 max-w-56 whitespace-normal break-words">{{ record.contact || '—' }}</td>
-              <td class="min-w-28 max-w-72 whitespace-normal break-words">{{ record.note || '—' }}</td>
-              <td><Badge :variant="record.isActive ? 'success' : 'secondary'">{{ t(record.isActive ? 'enabled' : 'disabled') }}</Badge></td>
-              <td><TableAction :icon="Pencil" :label="t('edit')" :aria-label="`${t('edit')} ${record.name}`" @click="edit(record)" /></td>
-            </tr>
-          </tbody>
-        </Table>
-        <ul class="table-scroll grid gap-3 sm:grid-cols-2 md:hidden">
-          <li v-for="record in suppliers" :key="record.id" class="grid gap-2 border p-3 text-sm">
-            <div class="flex justify-between gap-3">
-              <strong class="break-words">{{ record.name }}</strong>
-              <span v-if="!record.isActive" class="help">{{ t('disabled') }}</span>
-            </div>
-            <p class="help break-words">{{ record.code }} · {{ record.contact }}</p>
-            <p v-if="record.note" class="help break-words">{{ record.note }}</p>
-            <TableAction :icon="Pencil" :label="t('edit')"
-              class="justify-self-end"
-              :aria-label="`${t('edit')} ${record.name}`"
-              @click="edit(record)" />
-          </li>
-        </ul>
-        <p v-if="!total" class="help py-8 text-center md:hidden">{{ t('empty') }}</p>
-      </template>
+      <PurchaseRows
+        v-else
+        :show-orders="view === 'orders'"
+        :orders="orders"
+        :suppliers="suppliers"
+        :total="total"
+        :pending="!!pendingItemId"
+        :disabled="dirty"
+        :outstanding="outstanding"
+        @open="open"
+        @edit="edit"
+      />
       <div v-if="!loading && !failed" class="flex flex-wrap items-center justify-between gap-3 border-t pt-3 text-sm">
         <span>{{ total }} {{ t('records') }}</span>
         <div class="flex gap-2">
@@ -506,5 +404,3 @@ onBeforeUnmount(() => {
   </section>
 </template>
 <style scoped src="./purchasing.css"></style>
-<style scoped>
-</style>

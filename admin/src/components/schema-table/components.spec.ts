@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import SchemaSearchForm from './SchemaSearchForm.vue'
@@ -17,6 +17,48 @@ const columns: SchemaColumn<Row>[] = [
 ]
 
 describe('schema table components', () => {
+  it('gives results priority on a compact screen, keeping active filters discoverable', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    try {
+      const wrapper = mount(SchemaTablePage<Row>, {
+        props: { columns, query: { keyword: '小零', status: '' }, data: [], pagination: { page: 1, pageSize: 20, total: 0 } },
+      })
+      const collapse = wrapper.get('[data-testid="schema-search-collapse"]')
+      expect(collapse.attributes('aria-controls')).toBe(wrapper.get('form').attributes('id'))
+      expect(collapse.attributes('aria-expanded')).toBe('false')
+      expect(wrapper.get('.schema-search__heading').text()).toContain('1 项')
+      await collapse.trigger('click')
+      expect(collapse.attributes('aria-expanded')).toBe('true')
+      expect(wrapper.get<HTMLInputElement>('input[type="search"]').element.value).toBe('小零')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('avoids formatting custom cells and hides stale rows and actions until a failed query recovers', async () => {
+    const formatter = vi.fn()
+    const wrapper = mount(SchemaTablePage<Row>, {
+      props: {
+        columns: [{ dataIndex: 'name', label: '名称' }, { key: 'actions', label: '操作', slot: 'actions', formatter }],
+        query: {}, data: [{ id: 'old', name: '旧记录', status: 'ACTIVE' }], pagination: { page: 1, pageSize: 20, total: 1 },
+      },
+      slots: { 'cell-actions': () => h('button', '编辑用户') },
+    })
+    await flushPromises()
+    expect(wrapper.text()).toContain('旧记录')
+    expect(formatter).not.toHaveBeenCalled()
+    await wrapper.setProps({ error: '请求失败' })
+    expect(wrapper.text()).not.toContain('旧记录')
+    expect(wrapper.text()).not.toContain('编辑用户')
+    expect(wrapper.find('nav[aria-label="分页"]').exists()).toBe(false)
+    await wrapper.get('.schema-table-page__error button').trigger('click')
+    expect(wrapper.emitted('retry')).toHaveLength(1)
+    await wrapper.setProps({ error: '', data: [{ id: 'new', name: '新记录', status: 'ACTIVE' }] })
+    await flushPromises()
+    expect(wrapper.text()).toContain('新记录')
+    expect(wrapper.text()).toContain('编辑用户')
+  })
+
   it('emits search on form submit and exposes collapsible search state', async () => {
     const wrapper = mount(SchemaSearchForm<Row>, {
       props: { columns, query: { keyword: 'zero', status: 'ACTIVE' } },

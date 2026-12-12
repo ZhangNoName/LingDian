@@ -27,6 +27,10 @@ let optionsSequence = 0
 const searchColumns = computed(() => props.columns
   .filter((column) => column.isSearch)
   .sort((left, right) => (left.searchOrder ?? 0) - (right.searchOrder ?? 0)))
+const filterCount = computed(() => searchColumns.value.filter((column) => {
+  const value = props.query[queryKey(column)]
+  return Array.isArray(value) ? value.some(Boolean) : value != null && value !== ''
+}).length)
 
 function queryKey(column: SchemaColumn<Row>): string {
   return column.queryKey ?? column.dataIndex ?? columnKey(column)
@@ -93,12 +97,14 @@ watch(() => props.columns, loadOptions)
 <template>
   <section class="schema-search" :class="{ 'is-collapsed': !expanded }">
     <div class="schema-search__heading">
-      <strong>筛选条件</strong>
+      <strong>筛选<span class="schema-search__suffix">条件</span><span v-if="filterCount" class="ml-2 text-primary">{{ filterCount }} 项</span></strong>
       <Button
         type="button"
         variant="ghost"
         data-testid="schema-search-collapse"
         :aria-expanded="expanded"
+        :aria-controls="formId"
+        :aria-label="expanded ? '收起筛选条件' : '展开筛选条件'"
         @click="expanded = !expanded"
       >
         <component :is="expanded ? ArrowUp : ArrowDown" aria-hidden="true" />

@@ -19,6 +19,6 @@ function selectTheme(value: string) {
 
 <template>
   <DropdownMenu :items="themes" @select="selectTheme">
-    <IconButton :icon="theme.resolvedTheme.value === 'dark' ? Moon : Sunny" label="切换主题" size="icon" />
+    <IconButton data-theme-trigger :icon="theme.resolvedTheme.value === 'dark' ? Moon : Sunny" label="切换主题" size="icon" />
   </DropdownMenu>
 </template>

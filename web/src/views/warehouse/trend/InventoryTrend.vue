@@ -292,7 +292,6 @@ onBeforeUnmount(() => {
         <Button v-if="filtersOpen" type="submit" form="trend-filters" variant="outline" :disabled="loading">{{ t('apply') }}</Button>
         <Button v-if="filtersOpen" type="button" variant="ghost" :disabled="loading" @click="resetDraft">{{ t('reset') }}</Button>
       </ListToolbar>
-      <p v-if="dirty" role="status" class="text-xs text-amber-800">{{ t('dirty') }}</p>
       <ContentSkeleton v-if="loading" :label="t('loading')" layout="chart" />
       <div
         v-else-if="failed"

@@ -1,5 +1,6 @@
 import { afterEach, assert, expect, test, vi } from "vitest";
 import { fetchMenu, invalidateMenuCache } from "./catalog";
+import { visibleSections } from "./menu-view-state";
 
 const menu = {
   store: { id: "store-1", name: "零点店", status: "open", businessHours: "09:00-21:00" },
@@ -20,6 +21,27 @@ const menu = {
 afterEach(() => {
   invalidateMenuCache();
   vi.restoreAllMocks();
+});
+
+test("projects light menu rows and slices across non-empty categories without duplicating product details", async () => {
+  const first = menu.categories[0];
+  const product = first.products[0];
+  const data = { ...menu, categories: [
+    first,
+    { ...first, id: "empty", products: [{ ...product, id: "unavailable", skus: [] }] },
+    { ...first, id: "last", products: ["p2", "p3"].map(id => ({ ...product, id, category_id: "last" })) },
+  ] };
+  Object.assign(uni, { request(options: UniApp.RequestOptions) {
+    options.success?.({ statusCode: 200, data: { code: 0, data } } as unknown as UniApp.RequestSuccessCallbackResult);
+  } });
+  const result = await fetchMenu();
+  expect(result.categories.map(({ id, start, end }) => [id, start, end])).toEqual([["category-1", 0, 1], ["last", 1, 3]]);
+  expect(visibleSections(result, 0)).toEqual([]);
+  expect(visibleSections(result, 1)).toHaveLength(1);
+  expect(visibleSections(result, 2)[1].products.map(item => item.id)).toEqual(["p2"]);
+  expect(visibleSections(result, 12)[1].products.map(item => item.id)).toEqual(["p2", "p3"]);
+  expect(result.products[0]).not.toHaveProperty("variants");
+  expect(result.productDetails["product-1"].variants).toHaveLength(1);
 });
 
 test("coalesces concurrent menu requests and reuses the fresh menu cache", async () => {

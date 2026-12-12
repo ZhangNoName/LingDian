@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject } from 'vue'
+import { computed, defineAsyncComponent, inject } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { Button } from '@lingdian/console-ui/button'
 import { Card } from '@lingdian/console-ui/card'
@@ -7,15 +7,17 @@ import { useLocale } from '@/i18n/locale'
 import { merchantStore } from '@/auth/merchant-store'
 import { warehouseGroup, warehouseSection, warehouseSectionTarget } from '@/config/warehouse-navigation'
 import { warehouseViewLockKey } from '@/config/warehouse-view-lock'
-import Purchasing from './purchasing/index.vue'
-import Stocktakes from './stocktakes/index.vue'
 import { replenishmentFocus } from './purchasing/replenishment-state'
-import InventoryHolds from './InventoryHolds.vue'
-import InventoryAlerts from './InventoryAlerts.vue'
-import InventoryActivity from './InventoryActivity.vue'
-import InventoryRecipes from './InventoryRecipes.vue'
 import StockList from './materials/StockList.vue'
 import { parseStockState, stockTarget } from './materials/state'
+import { ContentSkeleton } from '@lingdian/console-ui/skeleton'
+
+const Purchasing = defineAsyncComponent(() => import('./purchasing/index.vue'))
+const Stocktakes = defineAsyncComponent(() => import('./stocktakes/index.vue'))
+const InventoryHolds = defineAsyncComponent(() => import('./InventoryHolds.vue'))
+const InventoryAlerts = defineAsyncComponent(() => import('./InventoryAlerts.vue'))
+const InventoryActivity = defineAsyncComponent(() => import('./InventoryActivity.vue'))
+const InventoryRecipes = defineAsyncComponent(() => import('./InventoryRecipes.vue'))
 const { locale } = useLocale(),
   route = useRoute(),
   router = useRouter()
@@ -69,25 +71,30 @@ function stockFromAlert(itemId: string, lifecycle: 'ACTIVE' | 'ARCHIVED') {
           </li>
         </ul>
       </nav>
-      <InventoryAlerts
-        v-if="view === 'alerts'"
-        :store-id="storeId"
-        :store-name="storeName"
-        @stock="stockFromAlert"
-        @replenish="replenish"
-      />
-      <Stocktakes v-else-if="view === 'stocktakes'" :store-id="storeId" :store-name="storeName" />
-      <Purchasing v-else-if="view === 'purchases'" :store-id="storeId" :store-name="storeName" />
-      <InventoryHolds v-else-if="view === 'holds'" :store-id="storeId" />
-      <InventoryRecipes v-else-if="view === 'recipes'" :store-id="storeId" />
-      <InventoryActivity
-        v-else-if="view === 'history' || view === 'report'"
-        :key="`${storeId}:${view}`"
-        :store-id="storeId"
-        :store-name="storeName"
-        :mode="view"
-      />
-      <StockList v-else :store-id="storeId" :store-name="storeName" @replenish="replenish" />
+      <Suspense :timeout="0">
+        <InventoryAlerts
+          v-if="view === 'alerts'"
+          :store-id="storeId"
+          :store-name="storeName"
+          @stock="stockFromAlert"
+          @replenish="replenish"
+        />
+        <Stocktakes v-else-if="view === 'stocktakes'" :store-id="storeId" :store-name="storeName" />
+        <Purchasing v-else-if="view === 'purchases'" :store-id="storeId" :store-name="storeName" />
+        <InventoryHolds v-else-if="view === 'holds'" :store-id="storeId" />
+        <InventoryRecipes v-else-if="view === 'recipes'" :store-id="storeId" />
+        <InventoryActivity
+          v-else-if="view === 'history' || view === 'report'"
+          :key="`${storeId}:${view}`"
+          :store-id="storeId"
+          :store-name="storeName"
+          :mode="view"
+        />
+        <StockList v-else :store-id="storeId" :store-name="storeName" @replenish="replenish" />
+        <template #fallback>
+          <ContentSkeleton :label="locale === 'en-US' ? 'Loading…' : '正在加载…'" class="p-4" />
+        </template>
+      </Suspense>
     </Card>
   </section>
 </template>

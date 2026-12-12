@@ -55,3 +55,4 @@ export {
   type MariaDbConnectionConfigOptions,
 } from './connection-options';
 export { isLocalPreviewConnection, isNativePreviewConnection, PREVIEW_DATABASE_NAME, targetsPreviewDatabase } from './preview-database';
+export { ADMIN_CONTACT_PREFIX, adminContactIdentity, adminContactNumber } from './admin-contact';

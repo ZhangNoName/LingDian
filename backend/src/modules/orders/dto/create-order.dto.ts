@@ -140,7 +140,7 @@ export class CreateOrderDto {
   @IsString()
   addressId?: string;
 
-  @ApiPropertyOptional({ description: 'Last seen address revision for App delivery checkout' })
+  @ApiPropertyOptional({ description: 'Last seen address revision for customer delivery checkout' })
   @IsOptional()
   @IsISO8601({ strict: true, strictSeparator: true })
   @MaxLength(32)

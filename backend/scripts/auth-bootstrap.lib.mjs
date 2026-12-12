@@ -1,5 +1,5 @@
 import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
-import { targetsPreviewDatabase } from '@lingdian/db';
+import { adminContactIdentity, targetsPreviewDatabase } from '@lingdian/db';
 
 const SCRYPT_OPTIONS = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 const MAX_TRANSACTION_ATTEMPTS = 3;
@@ -77,16 +77,49 @@ async function runSerializable(prisma, work) {
   throw new Error('Bootstrap account transaction retry limit reached.');
 }
 
-export async function bootstrapAccountsInTransaction({ tx, config }) {
-  await assertMerchantStoresExist(tx, config.merchant.storeIds);
-  const admin = await upsertBootstrapUser(tx, {
-    ...config.admin,
+function bootstrapAdministrator(tx, admin) {
+  return upsertBootstrapUser(tx, {
+    ...admin,
+    contact: adminContactIdentity(admin.phone),
     roles: [
       { role: 'SUPER_ADMIN', scopeType: 'GLOBAL', scopeId: '' },
       { role: 'ADMIN', scopeType: 'GLOBAL', scopeId: '' },
     ],
     replaceMerchantScopes: false,
   });
+}
+
+// For an existing installation with a merchant but no platform administrators.
+// Never repurpose an existing account or adopt a customer via phone lookup.
+export async function bootstrapFirstAdministrator({ prisma, env }) {
+  const admin = readAccount(env, 'SUPER_ADMIN');
+  return runSerializable(prisma, async (tx) => {
+    const assigned = await tx.userRoleAssignment.findFirst({
+      where: { role: { in: ['ADMIN', 'SUPER_ADMIN'] } }, select: { id: true },
+    });
+    if (assigned) throw new Error('Platform administrator already exists.');
+    const login = await tx.authIdentity.findFirst({
+      where: { provider: 'ACCOUNT', OR: [
+        { accountName: { in: [admin.username, ...phoneAliases(admin.phone)] } },
+        { subject: admin.username },
+      ] }, select: { id: true },
+    });
+    if (login) throw new Error('Administrator login already in use.');
+    const result = await bootstrapAdministrator(tx, admin);
+    const identity = await tx.authIdentity.findUnique({ where: { accountName: admin.username }, select: { userId: true } });
+    if (!identity || !result.created) {
+      throw new Error('Administrator identity changed during initialization.');
+    }
+    await tx.authAuditLog.create({ data: {
+      userId: identity.userId, event: 'FIRST_ADMIN_INITIALIZED',
+    } });
+    return result;
+  });
+}
+
+export async function bootstrapAccountsInTransaction({ tx, config }) {
+  await assertMerchantStoresExist(tx, config.merchant.storeIds);
+  const admin = await bootstrapAdministrator(tx, config.admin);
   const merchant = await upsertBootstrapUser(tx, {
     ...config.merchant,
     roles: config.merchant.storeIds.map((scopeId) => ({ role: 'MERCHANT', scopeType: 'STORE', scopeId })),
@@ -188,20 +221,31 @@ async function assertMerchantStoresExist(tx, storeIds) {
 }
 
 async function upsertBootstrapUser(tx, input) {
+  const contact = input.contact;
   const account = await tx.authIdentity.findUnique({
     where: { accountName: input.username },
     include: { user: true },
   });
   const phone = await tx.authIdentity.findUnique({
-    where: { phoneE164: input.phone },
+    where: contact
+      ? { provider_subject: { provider: contact.provider, subject: contact.subject } }
+      : { phoneE164: input.phone },
     include: { user: true },
   });
   assertIdentityInvariants(account, phone, input);
   if (account && phone && account.userId !== phone.userId) {
     throw new Error('Bootstrap account conflicts with the configured phone identity.');
   }
-
-  const existingUser = account?.user ?? phone?.user;
+  // A contact is not a sign-in identity. Only the same platform login may be synchronized.
+  if (contact && phone && !account) throw new Error('Administrator contact already in use.');
+  const existingUser = account?.user ?? (contact ? null : phone?.user);
+  if (existingUser) {
+    const roles = await tx.userRoleAssignment.findMany({ where: { userId: existingUser.id } });
+    const allowed = contact
+      ? roles.some(({ role }) => role === 'SUPER_ADMIN') && roles.every(({ role }) => role === 'ADMIN' || role === 'SUPER_ADMIN')
+      : roles.every(({ role }) => role !== 'ADMIN' && role !== 'SUPER_ADMIN');
+    if (!allowed) throw new Error('Bootstrap cannot change the account type.');
+  }
   const created = !existingUser;
   const user = existingUser ?? await tx.user.create({ data: {} });
   let changed = false;
@@ -214,12 +258,23 @@ async function upsertBootstrapUser(tx, input) {
     changed = true;
   }
 
-  if (!phone) {
+  if (contact && !phone) {
+    const previous = !created && await tx.authIdentity.findFirst({
+      where: { userId: user.id, provider: 'PHONE' }, select: { id: true, phoneE164: true },
+    });
+    if (previous) {
+      if (previous.phoneE164 !== input.phone) throw new Error('Administrator contact does not match.');
+      await tx.authIdentity.update({ where: { id: previous.id }, data: contact });
+    } else {
+      await tx.authIdentity.create({ data: { userId: user.id, ...contact } });
+    }
+    changed = true;
+  } else if (!phone) {
     await tx.authIdentity.create({
       data: { userId: user.id, provider: 'PHONE', subject: input.phone, phoneE164: input.phone, verifiedAt: new Date() },
     });
     changed = true;
-  } else if (!phone.verifiedAt) {
+  } else if (!contact && !phone.verifiedAt) {
     await tx.authIdentity.update({ where: { id: phone.id }, data: { verifiedAt: new Date() } });
     changed = true;
   }
@@ -264,7 +319,8 @@ function assertIdentityInvariants(account, phone, input) {
   if (account && (account.provider !== 'ACCOUNT' || account.subject !== input.username || account.accountName !== input.username)) {
     throw new Error('Bootstrap account identity invariant failed.');
   }
-  if (phone && (phone.provider !== 'PHONE' || phone.subject !== input.phone || phone.phoneE164 !== input.phone)) {
+  const expected = input.contact ?? { subject: input.phone, phoneE164: input.phone };
+  if (phone && (phone.provider !== 'PHONE' || phone.subject !== expected.subject || phone.phoneE164 !== expected.phoneE164 || (input.contact && phone.verifiedAt))) {
     throw new Error('Bootstrap phone identity invariant failed.');
   }
 }

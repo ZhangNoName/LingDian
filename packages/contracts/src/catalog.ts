@@ -82,6 +82,24 @@ export type ProductListItemContract = Omit<ProductRecordContract, 'selection_gro
   selection_group_count: number;
 };
 
+/** A binding for the current variant overrides a product binding for the same group. */
+export function selectionGroupsForSku(product: Pick<ProductRecordContract, 'selection_groups'>, skuId?: string) {
+  const enabled = product.selection_groups.filter(binding => binding.is_enabled && binding.group.is_active);
+  const groups = new Map<string, ProductSelectionGroupContract['group']>();
+  for (const { scope, group } of enabled) if (scope === 'PRODUCT') groups.set(group.id, group);
+  for (const { scope, group, target_variant_id } of enabled) {
+    if (scope === 'VARIANT' && target_variant_id === skuId) groups.set(group.id, group);
+  }
+  return [...groups.values()];
+}
+
+export function selectionLimits(group: ProductSelectionGroupContract['group']) {
+  return {
+    min: Math.max(group.is_required ? 1 : 0, group.min_select),
+    max: group.selection_mode === 'SINGLE' ? Math.min(1, group.max_select) : group.max_select,
+  };
+}
+
 export type ProductPageContract = {
   items: ProductListItemContract[];
   total: number;

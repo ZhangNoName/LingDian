@@ -83,7 +83,7 @@ import { addCartItem, cartLineId, clearCart, getCartSummary, setCartQuantity } f
 import { customerAuth } from "@/services/auth";
 import { requireCustomerAuth } from "@/services/auth-navigation";
 import { canCheckout } from "@/services/checkout-state";
-import { resolveMenuViewState, type MenuViewState } from "@/services/menu-view-state";
+import { categoryAtScroll, resolveMenuViewState, visibleSections, type SectionOffset } from "@/services/menu-view-state";
 import { buildServiceModeUrl, parseServiceMode } from "@/services/service-mode";
 import type { CartSummary } from "@/types/cart";
 import type { ProductSummary } from "@/types/menu";
@@ -96,8 +96,8 @@ const loading = ref(!menu.value);
 const failed = ref(false);
 const activeCategoryId = ref("");
 const scrollIntoView = ref("");
-const sectionOffsets = ref<Array<{ id: string; top: number }>>([]);
-const scrollMetrics = ref({ viewportHeight: 0, contentHeight: 0 });
+let sectionOffsets: SectionOffset[] = [];
+let maxScrollTop = 0;
 let productScrollTop = 0;
 const isCategoryJumping = ref(false);
 const cartSummary = ref<CartSummary>(getCartSummary());
@@ -108,41 +108,15 @@ const instance = getCurrentInstance();
 let categoryJumpTimer: ReturnType<typeof setTimeout> | undefined;
 
 const menuCategories = computed(() => menu.value?.categories ?? []);
-const products = computed(() => menu.value?.products ?? []);
+const productCount = computed(() => menu.value?.products.length ?? 0);
 const cartQuantities = computed(() => new Map(cartSummary.value.items.map(({ id, quantity }) => [id, quantity])));
 
-const productsByCategory = computed(() => {
-  return products.value.reduce<Record<string, typeof products.value>>((groups, product) => {
-    groups[product.categoryId] = groups[product.categoryId] || [];
-    groups[product.categoryId].push(product);
-    return groups;
-  }, {});
-});
-
-const menuSections = computed(() => {
-  return menuCategories.value
-    .map((category) => ({
-      category,
-      products: productsByCategory.value[category.id] || [],
-    }))
-    .filter((section) => section.products.length > 0);
-});
-
-const visibleMenuSections = computed(() => {
-  let remaining = visibleProductCount.value;
-  return menuSections.value.flatMap((section) => {
-    if (remaining <= 0) return [];
-    const visibleProducts = section.products.slice(0, remaining);
-    remaining -= visibleProducts.length;
-    return [{ category: section.category, products: visibleProducts }];
-  });
-});
-
-const menuState = computed<MenuViewState>(() =>
+const visibleMenuSections = computed(() => visibleSections(menu.value, visibleProductCount.value));
+const menuState = computed(() =>
   resolveMenuViewState({
     loading: loading.value && !menu.value,
     failed: failed.value,
-    sectionCount: menuSections.value.length,
+    sectionCount: menuCategories.value.length,
   }),
 );
 
@@ -174,8 +148,8 @@ onUnload(() => {
 });
 
 function ensureActiveCategory() {
-  if (!menuSections.value.some((section) => section.category.id === activeCategoryId.value)) {
-    activeCategoryId.value = menuSections.value[0]?.category.id ?? "";
+  if (!menuCategories.value.some((category) => category.id === activeCategoryId.value)) {
+    activeCategoryId.value = menuCategories.value[0]?.id ?? "";
   }
 }
 
@@ -207,15 +181,14 @@ function getSectionDomId(categoryId: string) {
 }
 
 function loadMoreProducts() {
-  if (visibleProductCount.value >= products.value.length) return;
-  visibleProductCount.value = Math.min(visibleProductCount.value + MENU_BATCH_SIZE, products.value.length);
+  if (visibleProductCount.value >= productCount.value) return;
+  visibleProductCount.value = Math.min(visibleProductCount.value + MENU_BATCH_SIZE, productCount.value);
 }
 
 function handleCategorySelect(categoryId: string) {
-  const index = menuSections.value.findIndex((section) => section.category.id === categoryId);
-  if (index < 0) return;
-  const beforeCategory = menuSections.value.slice(0, index).reduce((total, section) => total + section.products.length, 0);
-  visibleProductCount.value = Math.max(visibleProductCount.value, Math.min(beforeCategory + MENU_BATCH_SIZE, products.value.length));
+  const category = menuCategories.value.find(({ id }) => id === categoryId);
+  if (!category) return;
+  visibleProductCount.value = Math.max(visibleProductCount.value, Math.min(category.start + MENU_BATCH_SIZE, productCount.value));
   activeCategoryId.value = categoryId;
   isCategoryJumping.value = true;
   scrollIntoView.value = "";
@@ -233,20 +206,8 @@ function handleProductScroll(event: { detail: { scrollTop: number } }) {
   productScrollTop = event.detail.scrollTop;
   if (isCategoryJumping.value) return;
 
-  const maxScrollTop = Math.max(0, scrollMetrics.value.contentHeight - scrollMetrics.value.viewportHeight);
-  const isNearBottom = maxScrollTop > 12 && event.detail.scrollTop >= maxScrollTop - 12;
-  if (isNearBottom && visibleProductCount.value >= products.value.length && sectionOffsets.value.length) {
-    activeCategoryId.value = sectionOffsets.value[sectionOffsets.value.length - 1].id;
-    return;
-  }
-
-  const currentOffset = sectionOffsets.value.reduce((current, item) => {
-    return event.detail.scrollTop + 16 >= item.top ? item : current;
-  }, sectionOffsets.value[0]);
-
-  if (currentOffset && activeCategoryId.value !== currentOffset.id) {
-    activeCategoryId.value = currentOffset.id;
-  }
+  const id = categoryAtScroll(sectionOffsets, productScrollTop, maxScrollTop, visibleProductCount.value >= productCount.value);
+  if (id) activeCategoryId.value = id;
 }
 
 function measureSectionOffsets() {
@@ -258,20 +219,16 @@ function measureSectionOffsets() {
     const sectionRects = (result[1] || []) as UniApp.NodeInfo[];
     if (!listRect || !sectionRects.length) return;
 
-    sectionOffsets.value = sectionRects
+    sectionOffsets = sectionRects
       .filter((rect) => typeof rect.id === "string" && typeof rect.top === "number")
       .map((rect) => ({
         id: String(rect.id).replace(/^category-/, ""),
         top: Math.max(0, Number(rect.top) - Number(listRect.top) + productScrollTop),
       }));
-    scrollMetrics.value = {
-      viewportHeight: Number(listRect.height || 0),
-      contentHeight: sectionRects.reduce((height, rect) => {
-        if (typeof rect.bottom !== "number") return height;
-        return Math.max(height, Number(rect.bottom) - Number(listRect.top) + productScrollTop);
-      }, 0),
-    };
-    if (scrollMetrics.value.contentHeight <= scrollMetrics.value.viewportHeight) loadMoreProducts();
+    const bottom = sectionRects[sectionRects.length - 1].bottom;
+    if (typeof bottom !== "number") return;
+    maxScrollTop = Math.max(0, bottom - Number(listRect.top) + productScrollTop - Number(listRect.height || 0));
+    if (!maxScrollTop) loadMoreProducts();
   });
 }
 

@@ -1,6 +1,7 @@
 import type { AuthRole, PlatformAccountType, PlatformUserSummary, SystemLogLevel, SystemLogRecord, SystemLogSource } from '@lingdian/contracts';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
+import { assignmentFields, editableRoles, hasAdminRole, maxRank, toggleRole } from './account-roles';
 import { useData, useWorkspace } from './context';
 import { localTime } from './format';
 import { DataState, Options, PagedList, Save } from './operations';
@@ -9,9 +10,7 @@ import { Badge, Button, Chip, ChipRow, Empty, Field, layout, ListRow, Page, Pane
 
 const path = '/admin/users';
 const roleText: Record<AuthRole, string> = { USER: '顾客', MERCHANT: '商家', ADMIN: '管理员', SUPER_ADMIN: '超级管理员' };
-const roleRank: Record<AuthRole, number> = { USER: 0, MERCHANT: 1, ADMIN: 2, SUPER_ADMIN: 3 };
-const roleOptions = Object.keys(roleText) as AuthRole[];
-const maxRank = (roles: AuthRole[]) => Math.max(-1, ...roles.map((role) => roleRank[role]));
+const phoneLabel = (roles: AuthRole[]) => hasAdminRole(roles) ? '联系手机号' : '手机号';
 const userName = (user: PlatformUserSummary) => user.nickname || user.username || user.phone || '用户';
 const accountTypes = [['', '全部'], ['ADMINISTRATOR', '管理员'], ['MERCHANT', '商家'], ['USER', '顾客']] as Array<[PlatformAccountType | '', string]>;
 
@@ -55,7 +54,7 @@ export function AccountRecord({ id }: { id: string }) {
     <Text style={layout.heading}>{userName(record)}</Text>
     <Panel>
       <ListRow title="账号" detail={record.username ?? '未设置'} />
-      <ListRow title="手机号" detail={record.phone ?? '未设置'} />
+      <ListRow title={phoneLabel(record.roles)} detail={record.phone ?? '未设置'} />
       <ListRow title="身份" detail={record.roles.map((role) => roleText[role]).join('、') || '未分配'} />
       {!!record.storeIds.length && <ListRow title="经营门店" detail={record.storeIds.map((storeId) => stores.data?.find(({ id }) => storeId === id)?.name ?? storeId).join('、')} />}
       <ListRow title="账号状态" detail={record.status === 'ACTIVE' ? '已启用' : '已停用'} />
@@ -63,7 +62,7 @@ export function AccountRecord({ id }: { id: string }) {
       <ListRow title="创建时间" detail={localTime(record.createdAt)} />
     </Panel>
     {canManage && <Section title="账号操作">
-      <Button label="编辑账号与门店" onPress={() => go({ type: 'form', name: 'accounts', action: 'edit', id })} />
+      <Button label={hasAdminRole(record.roles) ? '编辑账号' : '编辑账号与门店'} onPress={() => go({ type: 'form', name: 'accounts', action: 'edit', id })} />
       {record.username && <Button label="重置密码" variant="secondary" onPress={() => go({ type: 'form', name: 'accounts', action: 'password', id })} />}
       <Button label={record.status === 'ACTIVE' ? '停用账号' : '启用账号'} variant={record.status === 'ACTIVE' ? 'danger' : 'secondary'}
         onPress={() => go({ type: 'form', name: 'accounts', action: 'status', id })} />
@@ -89,7 +88,9 @@ function AccountFields({ action, record }: { action: AccountFormRoute['action'];
   const [storeIds, setStores] = useState(record?.storeIds ?? []);
   const creator = !record;
   const editing = action === 'create' || action === 'edit';
-  const stores = useData<Array<{ id: string; name: string }>>(`${path}/options/stores`, editing);
+  const fixedRoles = !!record && hasAdminRole(record.roles);
+  const merchant = !fixedRoles && roles.includes('MERCHANT');
+  const stores = useData<Array<{ id: string; name: string }>>(`${path}/options/stores`, editing && merchant);
   const detailPath = record ? `${path}/${encodeURIComponent(record.userId)}` : path;
   const rank = maxRank(user?.roles ?? []);
   if (record && (record.userId === user?.userId || maxRank(record.roles) >= rank)) return <Empty title="当前账号无此操作权限" />;
@@ -105,28 +106,26 @@ function AccountFields({ action, record }: { action: AccountFormRoute['action'];
     <Field label="新密码（至少 12 个字符）" value={password} onChangeText={setPassword} secureTextEntry maxLength={256} />
   </Save>;
   if (!editing) return <Empty title="未找到账号操作入口" />;
-  const selectedStores = roles.includes('MERCHANT') ? storeIds : [];
-  const needsCredentials = !creator && !record.username && roles.includes('MERCHANT');
+  const needsCredentials = !creator && !record.username && merchant;
   const loginName = username.trim();
   const invalidCredentials = (creator || needsCredentials) && (!/^[a-z0-9._-]{3,64}$/i.test(loginName) || password.length < 12);
-  const changed = (left: string[], right: string[]) => left.length !== right.length || left.some((item) => !right.includes(item));
   return <Save title={creator ? '新增账号' : '编辑账号'} path={detailPath} method={creator ? 'POST' : 'PATCH'}
-    disabled={!roles.length || roles.includes('MERCHANT') && !selectedStores.length || invalidCredentials || creator && !phone.trim()}
+    disabled={!roles.length || merchant && !storeIds.length || invalidCredentials || creator && !phone.trim()}
     build={() => ({
-      nickname: nickname.trim(), ...(loginName && (creator || record?.username || needsCredentials) ? { username: loginName } : {}),
-      ...(phone.trim() ? { phone: phone.trim() } : {}), ...(creator || needsCredentials ? { password } : {}),
-      ...(creator || changed(roles, record.roles) ? { roles } : {}),
-      ...(creator || changed(selectedStores, record.storeIds) ? { storeIds: selectedStores } : {}),
+      nickname: nickname.trim(),
+      ...(loginName && (creator || needsCredentials || record?.username && loginName !== record.username) ? { username: loginName } : {}),
+      ...(phone.trim() && phone.trim() !== record?.phone ? { phone: phone.trim() } : {}), ...(creator || needsCredentials ? { password } : {}),
+      ...assignmentFields(record, roles, storeIds),
     })}>
     <Field label="昵称" value={nickname} onChangeText={setNickname} maxLength={32} />
     {(creator || record.username) && <Field label="账号" value={username} onChangeText={setUsername} maxLength={64} />}
-    <Field label="手机号" value={phone} onChangeText={setPhone} maxLength={32} keyboardType="phone-pad" />
+    <Field label={phoneLabel(roles)} value={phone} onChangeText={setPhone} maxLength={32} keyboardType="phone-pad" />
     {creator && <Field label="初始密码（至少 12 个字符）" value={password} onChangeText={setPassword} maxLength={256} secureTextEntry />}
-    <Section title="分配身份">
-      <ChipRow>{roleOptions.filter((role) => roleRank[role] < rank).map((role) => <Chip key={role} label={roleText[role]} selected={roles.includes(role)}
-        onPress={() => setRoles(roles.includes(role) ? roles.filter((value) => value !== role) : [...roles, role])} />)}</ChipRow>
-    </Section>
-    {roles.includes('MERCHANT') && <Section title="经营门店">
+    {fixedRoles ? <ListRow title="身份" detail={roles.map((role) => roleText[role]).join('、')} /> : <Section title="分配身份">
+      <ChipRow>{editableRoles(rank, record?.roles).map((role) => <Chip key={role} label={roleText[role]} selected={roles.includes(role)}
+        onPress={() => setRoles((current) => toggleRole(current, role))} />)}</ChipRow>
+    </Section>}
+    {merchant && <Section title="经营门店">
       {stores.isError && <Button label="重新加载门店" variant="secondary" onPress={() => void stores.refetch()} />}
       {stores.data?.map((store) => <Chip key={store.id} label={store.name} selected={storeIds.includes(store.id)}
         onPress={() => setStores(storeIds.includes(store.id) ? storeIds.filter((value) => value !== store.id) : [...storeIds, store.id])} />)}

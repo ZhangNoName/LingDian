@@ -1,16 +1,24 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { Button } from '@lingdian/console-ui/button'
+import { ComparisonChart, type ComparisonRow } from '@lingdian/console-ui/chart'
 import type { InventoryMovementKind } from '@lingdian/contracts'
-import { analysisBars, type AnalysisRow } from './model'
+import { analysisQuantities, type AnalysisRow } from './model'
 import { useTrendLocale } from '../trend/locale'
 import { useAnalysisLocale } from './locale'
 const props = defineProps<{ row: AnalysisRow; disabled: boolean }>(),
   emit = defineEmits<{ history: [InventoryMovementKind]; clear: []; trend: [] }>(),
   { t, number, percent } = useAnalysisLocale()
 const { t: tt } = useTrendLocale()
-const bars = computed(() => analysisBars(props.row)),
-  heading = ref<HTMLHeadingElement>()
+const rows = computed<ComparisonRow[]>(() =>
+  analysisQuantities(props.row).map(({ key, value }) => ({
+    name: t(key),
+    value,
+    display: `${number(value)} ${props.row.unit}`,
+    color: key === 'lost' ? 'warning' : 'muted',
+  })),
+)
+const heading = ref<HTMLHeadingElement>()
 watch(
   () => props.row.itemId,
   async () => {
@@ -49,23 +57,7 @@ watch(
         <dd class="mt-1 tabular-nums">{{ percent(row.lossRate) }}</dd>
       </div>
     </dl>
-    <ul class="grid gap-3" :aria-label="t('detail')">
-      <li v-for="bar in bars" :key="bar.key" class="grid gap-1">
-        <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 text-sm">
-          <span>{{ t(bar.key) }}</span
-          ><strong class="ml-auto min-w-0 max-w-full break-words text-right font-medium tabular-nums"
-            >{{ number(bar.value) }} {{ row.unit }}</strong
-          >
-        </div>
-        <div aria-hidden="true" class="h-2 overflow-hidden bg-muted">
-          <div
-            class="h-full"
-            :class="bar.key === 'lost' ? 'bg-amber-600' : 'bg-slate-500'"
-            :style="{ width: bar.width + '%' }"
-          />
-        </div>
-      </li>
-    </ul>
+    <ComparisonChart :rows="rows" :label="`${t('detail')} · ${row.name}`" />
     <p class="text-xs leading-5 text-muted-foreground">{{ t('comparisonHint') }}</p>
     <div class="flex flex-wrap gap-2">
       <Button size="sm" variant="outline" :disabled="disabled" @click="$emit('trend')">{{

@@ -43,11 +43,9 @@ export function filterAnalysis(rows: AnalysisRow[], subset: AnalysisSubset, orde
         a.itemId.localeCompare(b.itemId),
     )
 }
-export function analysisBars(row: InventoryReportRow) {
-  const values = (['received', 'issued', 'lost', 'countGain', 'countLoss'] as const).map((key) => ({
+export function analysisQuantities(row: InventoryReportRow) {
+  return (['received', 'issued', 'lost', 'countGain', 'countLoss'] as const).map((key) => ({
     key,
     value: row[key],
   }))
-  const max = Math.max(0, ...values.map((row) => row.value))
-  return values.map((row) => ({ ...row, width: max > 0 ? (row.value / max) * 100 : 0 }))
 }

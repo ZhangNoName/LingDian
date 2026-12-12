@@ -7,6 +7,14 @@ import {
 import { authenticatedFetch } from '@/auth/api-client'
 import { invalidateMerchantViewData } from './merchant-view-data'
 
+export class MerchantRequestError extends Error {
+  readonly status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
 async function parseErrorMessage(response: Response) {
   const fallbackMessage = getResCodeMessage(RES_CODE.BUSINESS_ERROR)
 
@@ -42,11 +50,12 @@ export async function requestData<T>(input: RequestInfo | URL, init?: RequestIni
   }
 }
 
-async function fetchData<T>(input: RequestInfo | URL, init?: RequestInit) {
+/** Read-only operations, including a cart quote, leave list and inventory caches intact. */
+export async function fetchData<T>(input: RequestInfo | URL, init?: RequestInit) {
   const response = await authenticatedFetch(input, init)
 
   if (!response.ok) {
-    throw new Error(await parseErrorMessage(response))
+    throw new MerchantRequestError(response.status, await parseErrorMessage(response))
   }
 
   const body = (await response.json()) as ResponseEnvelope<T> | T

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { MenuContract, ProductRecordContract } from '@lingdian/contracts';
-import { reviewCart } from '../src/cart-review';
+import { menuPurchase, reviewCart } from '../src/cart-review';
 import type { CartLine } from '../src/cart-state';
 
 const line: CartLine = {
@@ -28,6 +28,36 @@ function menu(): MenuContract {
 
 test('cart review uses current SKU and option prices and treats reference stock as informational', () => {
   assert.deepEqual(reviewCart([line], menu()), [{ line, cents: 655, productName: '新商品名称', variantName: '新规格', options: ['新选项'] }]);
+});
+
+test('menu quick add quotes the single active SKU, never bypassing choices or adding a discontinued item', () => {
+  const current = menu();
+  const product = current.categories[0].products[0];
+  product.price = 9;
+  const binding = product.selection_groups[0];
+  expectChoice();
+  binding.group.is_required = false;
+  expectChoice();
+  binding.is_enabled = false;
+  const item = menuPurchase(product, 'photo');
+  assert.deepEqual(item.quickAdd, {
+    storeId: 'store', productId: 'product', skuId: 'sku', variantName: '新规格',
+    productName: '新商品名称', image: 'photo', cents: 620, quantity: 1, selections: [], options: [],
+  });
+  const variant = { ...product.skus[0], id: 'variant', price: 8, is_default: false };
+  product.skus.push(variant);
+  expectChoice();
+  product.skus[0].is_active = false;
+  assert.equal(menuPurchase(product).quickAdd?.cents, 800);
+  product.status = 'SOLD_OUT';
+  assert.deepEqual(menuPurchase(product), { available: false, price: 8 });
+  product.status = 'ACTIVE';
+  variant.is_active = false;
+  assert.equal(menuPurchase(product).available, false);
+
+  function expectChoice() {
+    assert.deepEqual(menuPurchase(product), { available: true, price: 6.2 });
+  }
 });
 
 test('cart review identifies a discontinued option and a newly required choice without substituting defaults', () => {

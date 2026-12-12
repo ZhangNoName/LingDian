@@ -32,6 +32,7 @@ function changePage(value: number) {
     />
     <PaginationContent v-slot="{ items }" class="flex-wrap">
       <PaginationPrevious type="button" aria-label="上一页">上一页</PaginationPrevious>
+      <span class="schema-pagination__current tabular-nums" aria-current="page">第 {{ pagination.page }} / {{ pageCount }} 页</span>
       <template v-for="(item, index) in items" :key="item.type === 'page' ? item.value : `gap-${index}`">
         <PaginationItem v-if="item.type === 'page'" :value="item.value" :aria-label="`第 ${item.value} 页`" :is-active="item.value === pagination.page">
           {{ item.value }}
@@ -40,8 +41,8 @@ function changePage(value: number) {
       </template>
       <PaginationNext type="button" aria-label="下一页">下一页</PaginationNext>
     </PaginationContent>
-    <label class="flex items-center gap-1">
-      前往
+    <label class="schema-pagination__jump flex items-center gap-1">
+      <span>前往</span>
       <Input
         :model-value="pageDraft"
         type="number"
@@ -53,7 +54,7 @@ function changePage(value: number) {
         @keydown.enter.prevent="changePage(pageDraft)"
         @change="changePage(pageDraft)"
       />
-      页
+      <span>页</span>
     </label>
   </Pagination>
 </template>

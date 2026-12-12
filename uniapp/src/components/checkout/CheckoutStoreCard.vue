@@ -4,14 +4,11 @@
       <text class="title">{{ store.name }}</text>
     </view>
     <text v-if="store.businessText !== '营业时间未记录'" class="business-text">{{ store.businessText }}</text>
-    <view v-if="modes.length" class="service-options">
+    <text v-if="store.businessStatus !== 'open'" class="mode-unavailable">门店休息中，暂时无法下单</text>
+    <view v-else-if="modes.length" class="service-options">
       <ServiceModeCards :modes="modes" :selected="serviceMode" @select="$emit('select-mode', $event)" />
     </view>
     <text v-else class="mode-unavailable">当前门店暂不支持下单</text>
-    <view v-if="pickupTimeText" class="pickup">
-      <text>{{ serviceMode === "delivery" ? "配送时间" : serviceMode === "dineIn" ? "就餐时间" : "取餐时间" }}</text>
-      <text class="pickup-time">{{ serviceMode === "delivery" ? "时间未提供" : pickupTimeText }}</text>
-    </view>
   </view>
 </template>
 
@@ -23,7 +20,6 @@ import type { ServiceMode, StoreSummary } from "@/types/store";
 
 const props = defineProps<{
   store: StoreSummary;
-  pickupTimeText: string;
   serviceMode: ServiceMode;
 }>();
 
@@ -43,8 +39,7 @@ defineEmits<{
   box-shadow: var(--ld-mini-shadow-float);
 }
 
-.title-row,
-.pickup {
+.title-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -69,20 +64,10 @@ defineEmits<{
 .service-options { margin-top: 18rpx; }
 
 .mode-unavailable {
+  display: block;
+  margin-top: 18rpx;
   color: var(--ld-mini-text-muted);
   font-size: var(--ld-font-sm, 24rpx);
 }
 
-.pickup {
-  margin-top: 22rpx;
-  padding-top: 20rpx;
-  border-top: 1rpx solid #f1f1f1;
-  color: var(--ld-mini-text);
-  font-size: var(--ld-font-base, 26rpx);
-}
-
-.pickup-time {
-  color: var(--ld-mini-primary);
-  font-weight: 800;
-}
 </style>

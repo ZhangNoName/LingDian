@@ -6,10 +6,10 @@ import { humanError } from './api';
 import { useCart } from './cart';
 import { reviewCart, type AvailableLine } from './cart-review';
 import { conflictReason, useCheckoutAttempt, useCheckoutSubmission } from './checkout-submission';
-import { useData, useWorkspace } from './context';
+import { useData, useScreenActive, useWorkspace } from './context';
 import { localTime, money } from './format';
 import { availableModes, useMenu } from './menu';
-import { Button, Chip, ChipRow, Empty, ErrorLine, Field, layout, ListRow, ScreenSkeleton, Page, Panel, Section } from './ui';
+import { Button, Chip, ChipRow, Empty, ErrorLine, Field, layout, ListRow, ScreenSkeleton, Page, Panel, Section, Sheet } from './ui';
 
 export function Checkout({ storeId, menuStoreId, recovery, onOrdered }: {
   storeId?: string; menuStoreId?: string; recovery?: true; onOrdered: (id: string) => void;
@@ -91,20 +91,17 @@ export function Checkout({ storeId, menuStoreId, recovery, onOrdered }: {
     <Section title={store.name}>
       <ChipRow>{supported.map((item) => <Chip key={item.id} label={item.label} selected={item.id === mode} onPress={() => cart.setMode(item.id)} />)}</ChipRow>
     </Section>
-    {delivery ? <Section title="配送地址" accessory={<Button label="管理地址" variant="plain" onPress={() => go({ type: 'addresses' })} />}>
+    {delivery ? <Section title="配送地址" accessory={<Button label="管理地址" variant="plain" disabled={submit.isPending} onPress={() => go({ type: 'addresses' })} />}>
       <ErrorLine message={addressIssue === 'removed' ? '原收货地址已删除，请重新选择。'
         : addressIssue === 'updated' || reason === 'APP_CHECKOUT_ADDRESS_CHANGED' ? '收货地址已更新，请核对并重新选择。' : undefined} />
       {addresses.isPending ? <ScreenSkeleton label="正在加载地址…" variant="detail" count={1} /> : <>
         <ErrorLine message={addresses.error ? humanError(addresses.error) : undefined} />
         {addresses.isError && <Button label="刷新地址" variant="secondary" onPress={() => void addresses.refetch()} />}
-        {addresses.data?.map((item) => <Panel key={item.id}><ListRow title={`${item.recipientName} · ${item.phoneNumber}`}
-          detail={formatAddress(item)} icon={currentAddress?.id === item.id ? 'radio-button-on-outline' : 'radio-button-off-outline'}
-          accessibilityLabel={`${item.recipientName}，${item.phoneNumber}，${formatAddress(item)}，${currentAddress?.id === item.id ? '已选' : '未选'}`}
-          onPress={checkingAddress ? undefined : () => {
+        {addresses.data?.length ? <DeliveryAddressPicker
+          addresses={addresses.data} selected={currentAddress} disabled={checkingAddress || submit.isPending} onSelect={(item) => {
             setAddressSelection(selectAddress(item));
             if (reason === 'APP_CHECKOUT_ADDRESS_CHANGED') submit.reset();
-          }} /></Panel>)}
-        {!addresses.data?.length && !addresses.isError && <Empty title="请先添加收货地址" icon="location-outline" />}
+          }} /> : !addresses.isError && <Empty title="请先添加收货地址" icon="location-outline" />}
       </>}
     </Section> : <Field label="称呼（选填）" value={contact} onChangeText={setContact} maxLength={64} />}
     <Section title="订单明细">
@@ -131,6 +128,28 @@ export function Checkout({ storeId, menuStoreId, recovery, onOrdered }: {
     <ListRow title={menu.data?.paymentRequired === false ? '门店暂免收款' : '线下支付'} icon="wallet-outline" />
     <ErrorLine message={amountTooLarge ? '订单金额超过限额，请减少商品数量。' : error} />
   </Page>;
+}
+
+function DeliveryAddressPicker({ addresses, selected, disabled, onSelect }: {
+  addresses: UserAddress[]; selected?: UserAddress; disabled: boolean; onSelect: (item: UserAddress) => void;
+}) {
+  const active = useScreenActive();
+  const [open, setOpen] = useState(false);
+  return <>
+    <Panel>
+      <ListRow title={selected ? `${selected.recipientName} · ${selected.phoneNumber}` : '选择收货地址'}
+        detail={selected && formatAddress(selected)} value={selected && addresses.length > 1 ? '更换' : undefined}
+        icon="location-outline" onPress={disabled || (selected && addresses.length === 1) ? undefined : () => setOpen(true)} />
+    </Panel>
+    {open && active && <Sheet visible title="选择收货地址" onClose={() => setOpen(false)}>
+      {addresses.map((item) => <Panel key={item.id}>
+        <ListRow title={`${item.recipientName} · ${item.phoneNumber}`} detail={formatAddress(item)}
+          icon={selected?.id === item.id ? 'radio-button-on-outline' : 'radio-button-off-outline'}
+          accessibilityLabel={`${item.recipientName}，${item.phoneNumber}，${formatAddress(item)}，${selected?.id === item.id ? '已选' : '未选'}`}
+          onPress={disabled ? undefined : () => { setOpen(false); onSelect(item); }} />
+      </Panel>)}
+    </Sheet>}
+  </>;
 }
 
 export function CheckoutRecovery({ visible }: { visible: boolean }) {

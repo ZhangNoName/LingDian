@@ -251,6 +251,30 @@ test('management details retain disabled bindings and options while the public m
   assert.deepEqual(menuProductBindings.where, { isEnabled: true, group: { storeId: primaryStoreId, isActive: true } });
 });
 
+test('menu maps product and SKU groups consistently while preserving target and sort order', async () => {
+  const option = {
+    id: 'option', name: '牛奶', optionType: 'VARIANT', priceDelta: '1.20',
+    referencedSkuId: 'milk', referencedSku: { id: 'milk', skuName: '份', product: { id: 'p', name: '牛奶' } },
+  };
+  const binding = {
+    id: 'shared', scope: 'PRODUCT', variantId: null, isEnabled: true, sortOrder: 2,
+    group: { id: 'g', name: '加料', options: [option] },
+  };
+  const product = {
+    ...productRecord, status: 'ACTIVE', selectionBindings: [binding],
+    skus: [{ ...productRecord.skus[0], selectionBindings: [{ ...binding, id: 'sku', scope: 'VARIANT', sortOrder: 1 }] }],
+  };
+  const service = createProductsService({
+    category: { findMany: async () => [{ ...productRecord.category, products: [product] }] },
+  });
+  const menu = await service.getCurrentMenu(primaryStoreId);
+  const groups = menu.categories[0].products[0].selection_groups;
+  assert.deepEqual(groups.map(row => [row.scope, row.target_variant_id]), [['VARIANT', 'sku-1'], ['PRODUCT', null]]);
+  assert.deepEqual(groups[0].group, groups[1].group);
+  assert.equal(groups[0].group.options[0].price_delta, 1.2);
+  assert.equal(groups[0].group.options[0].referenced_product_name, '牛奶');
+});
+
 test('a newly created variant explicitly marked default remains the default', async () => {
   let createdCount = 0;
   let selectedDefaultId: string | undefined;

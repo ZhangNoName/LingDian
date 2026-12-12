@@ -89,14 +89,15 @@ const brandName = computed(() => branding.value?.name ?? (english.value ? 'LingD
 const brandMark = computed(() => brandingImageUrl(branding.value?.hasStoreIcon ? branding.value.iconUrl : branding.value?.logoUrl))
 const englishLabels: Record<string, string> = {
   '/': 'Overview',
+  '/pos': 'Point of sale',
   '/stores': 'Store settings',
   '/products': 'Products & menu',
   '/orders': 'Orders',
   '/warehouse': 'Inventory',
+  '/analytics': 'Business analytics',
   '/settings': 'Settings',
   '/members': 'Members',
   '/marketing': 'Marketing',
-  '/analytics': 'Analytics',
   '/finance': 'Finance',
 }
 const navigationItems = computed(() => configuredNavigation.map((item) => ({

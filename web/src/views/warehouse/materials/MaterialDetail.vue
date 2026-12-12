@@ -43,8 +43,7 @@ const { t: tt } = useTrendLocale()
 const t = (key: MessageKey) => (locale.value === 'en-US' ? en : zh)[key]
 const row = ref<InventoryItemContract>(),
   loading = ref(true),
-  failed = ref(false),
-  reloaded = ref(false)
+  failed = ref(false)
 const mode = ref<'DETAIL' | 'ADJUST' | 'LIFECYCLE' | 'RELATED' | 'NAME'>('DETAIL'),
   related = ref<InventoryUsageRow>(),
   changed = ref(false)
@@ -62,18 +61,14 @@ const date = (value: string) =>
   new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value))
 let sequence = 0,
   disposed = false
-async function load(refresh = false) {
+async function load() {
   const token = ++sequence
   loading.value = true
   failed.value = false
-  reloaded.value = false
   try {
     const result = await inventoryItemDetail(props.storeId, props.id)
     if (result.storeId !== props.storeId || result.id !== props.id) throw new Error('inventory.notFound')
-    if (token === sequence) {
-      row.value = result
-      reloaded.value = refresh
-    }
+    if (token === sequence) row.value = result
   } catch {
     if (token === sequence) failed.value = true
   } finally {
@@ -124,7 +119,7 @@ async function finish() {
     changed.value = false
     emit('saved')
   }
-  await load(true)
+  await load()
 }
 onBeforeUnmount(() => {
   disposed = true
@@ -145,10 +140,9 @@ onBeforeUnmount(() => {
         <ContentSkeleton v-if="loading" :label="t('loading')" layout="detail" :count="3" />
         <div v-else-if="failed" role="alert" class="grid justify-items-start gap-3 text-sm text-destructive">
           <p>{{ mt('failure') }}</p>
-          <DataActionButton action="refresh" :label="mt('read')" @click="load(true)" />
+          <DataActionButton action="refresh" :label="mt('read')" @click="load()" />
         </div>
         <template v-else-if="row">
-          <p v-if="reloaded" role="status" class="text-xs text-muted-foreground">{{ mt('refreshed') }}</p>
           <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span
               >{{ lt(isActive ? 'ACTIVE' : 'ARCHIVED')
@@ -226,7 +220,7 @@ onBeforeUnmount(() => {
         <Button variant="ghost" @click="action('LIFECYCLE')">{{
           lt(isActive ? 'archive' : 'restore')
         }}</Button
-        ><DataActionButton action="refresh" :label="mt('read')" variant="ghost" @click="load(true)" />
+        ><DataActionButton action="refresh" :label="mt('read')" variant="ghost" @click="load()" />
       </div>
     </DialogContent></Dialog
   >

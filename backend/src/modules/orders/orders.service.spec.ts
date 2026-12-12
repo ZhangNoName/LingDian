@@ -525,7 +525,7 @@ test('an App checkout retry checks for the committed order before validating a c
   assert.equal(result.order_no, 'LD-existing');
 });
 
-test('App checkout rejects an updated or deleted delivery address before reading inventory or reserving stock', async () => {
+test('App and mini-program checkout reject an updated or deleted delivery address before checking inventory', async () => {
   const tx = {
     $queryRaw: async () => undefined,
     order: { findFirst: async () => null },
@@ -547,9 +547,12 @@ test('App checkout rejects an updated or deleted delivery address before reading
     expectedAddressUpdatedAt: '2026-11-25T18:00:00.000Z', items: [{ sku_id: 'sku-1', quantity: 1 }],
   };
   const conflict = { status: 409, message: '收货地址已更新，请核对后重新提交。' };
-  await assert.rejects(service.createOrder(draft, 'user-1', 'APP'), conflict);
-  deleted = true;
-  await assert.rejects(service.createOrder(draft, 'user-1', 'APP'), conflict);
+  for (const source of ['APP', 'MINIAPP'] as const) {
+    deleted = false;
+    await assert.rejects(service.createOrder(draft, 'user-1', source), conflict);
+    deleted = true;
+    await assert.rejects(service.createOrder(draft, 'user-1', source), conflict);
+  }
 });
 
 test('order list returns a stable pagination contract and applies ownership scope', async () => {

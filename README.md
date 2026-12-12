@@ -2,6 +2,13 @@
 
 零点点餐一体化项目，面向餐饮门店的多端点餐与经营管理场景。
 
+## 现场点餐
+
+商家登录后进入侧栏「点餐台」，可按分类或名称选品、核对金额并收款。「打开顾客屏」会打开独立窗口，可拖到扩展显示器全屏展示本单。
+
+- [双屏操作、接口与多端审查记录](./docs/pos-and-module-review.md)
+- [CLI、MCP 和 SW 接入](./docs/pos-cli-mcp.md)
+
 ## 生产部署
 
 Ubuntu/Debian 新服务器使用统一的单机部署入口。主机初始化并填写受保护的生产配置后，
@@ -20,7 +27,8 @@ bash deploy/scripts/deploy-all.sh --sha "$(git rev-parse HEAD)"
 当前技术方向：
 
 - `uniapp/`：用户端小程序/H5，后续可平滑扩展 App
-- `web/`：Web 端门户/运营端基础前端
+- `web/`：商家端点餐、订单、菜单、门店、库存与经营管理
+- `mobile/`：顾客与商家 App
 - `backend/`：Node.js + NestJS API 服务端，包名为 `@lingdian/api`
 - `admin/`：轻量运营管理端
 - `common/`：通用响应码与工具
@@ -42,7 +50,8 @@ bash deploy/scripts/deploy-all.sh --sha "$(git rev-parse HEAD)"
 | --- | --- |
 | `backend/` | NestJS API 服务、业务模块 |
 | `admin/` | 运营管理端 |
-| `web/` | Web 前端基础工程，适合官网、门店展示、运营工作台扩展 |
+| `web/` | 商家管理端和双屏点餐台 |
+| `mobile/` | React Native 与 Expo 应用 |
 | `uniapp/` | C 端点餐入口，默认面向微信小程序/H5 |
 | `common/` | 通用响应码与工具函数 |
 | `packages/db/` | Prisma schema、Prisma Client 导出与数据库脚本 |

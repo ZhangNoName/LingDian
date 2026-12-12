@@ -5,8 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
+import { testBash } from './test-bash.mjs';
 
-const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+const read = async (path) => (await readFile(new URL(`../${path}`, import.meta.url), 'utf8')).replaceAll('\r\n', '\n');
 
 test('Alertmanager renders an independent receiver alongside the existing webhook', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'alertmanager-observability-'));
@@ -24,13 +25,13 @@ test('Alertmanager renders an independent receiver alongside the existing webhoo
     'OBSERVABILITY_ALERT_WEBHOOK_URL=https://ops.example.test/v1/alertmanager',
     `OBSERVABILITY_ALERT_TOKEN=${token}`,
   ].join('\n'));
-  await promisify(execFile)('bash', ['-c', `set -eu
+  await promisify(execFile)(testBash, ['-c', `set -eu
 fail() { printf '%s\\n' "$1" >&2; exit 1; }
 ${functions}
 ENV_FILE="$1"
 GENERATED_DIR="$2"
 render_alertmanager
-`, 'render', env, directory]);
+`, 'render', env.replaceAll('\\', '/'), directory.replaceAll('\\', '/')]);
   const generated = await readFile(join(directory, 'alertmanager.yml'), 'utf8');
   assert.match(generated, /notifications\.example\.test\/incoming/);
   assert.match(generated, /ops\.example\.test\/v1\/alertmanager[^\n]*\n\s*send_resolved: true/);
@@ -56,7 +57,7 @@ test('install checks the live Alertmanager reload result before reporting succes
   print_access() { echo complete; }
   ${install}
   install_stack`;
-  const execute = (status) => promisify(execFile)('bash', ['-c', harness], { env: { ...process.env, RELOAD_STATUS: String(status) } });
+  const execute = (status) => promisify(execFile)(testBash, ['-c', harness], { env: { ...process.env, RELOAD_STATUS: String(status) } });
   assert.match((await execute(0)).stdout, /reload\ncomplete/);
   await assert.rejects(execute(1), error => error.code === 1 && error.stdout.trim() === 'reload');
 });

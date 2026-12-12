@@ -9,7 +9,7 @@
       <text class="recipient">{{ address.recipientName }}　{{ address.phoneNumber }}</text>
     </view>
     <view v-else class="title-row">
-      <text class="title">请选择收货地址</text>
+      <text class="title" :role="issue ? 'alert' : undefined">{{ issue || '请选择收货地址' }}</text>
       <AppIcon name="next" :size="26" tone="primary" />
     </view>
   </view>
@@ -23,6 +23,7 @@ import { formatAddress } from "@/services/addresses";
 
 const props = defineProps<{
   address?: UserAddress;
+  issue?: string;
 }>();
 
 defineEmits<{

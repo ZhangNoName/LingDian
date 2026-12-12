@@ -131,7 +131,7 @@ watch(() => [props.open, props.order?.id, props.order?.status], () => { confirma
                 <CardContent>
                   <dl class="grid grid-cols-[minmax(5rem,1fr)_minmax(0,2fr)] gap-x-3 gap-y-3 text-sm sm:gap-x-5">
                     <dt>{{ t('customer') }}</dt>
-                    <dd>{{ customer(order) }}<template v-if="!deliveryRecipient"> · {{ order.customer_mobile }}</template></dd>
+                    <dd>{{ customer(order) }}<template v-if="!deliveryRecipient && order.customer_mobile"> · {{ order.customer_mobile }}</template></dd>
                     <template v-if="deliveryRecipient">
                       <dt>{{ t('deliveryRecipient') }}</dt><dd>{{ deliveryRecipient }} · {{ order.customer_mobile }}</dd>
                     </template>

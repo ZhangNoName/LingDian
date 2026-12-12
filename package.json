@@ -4,6 +4,8 @@
   "private": true,
   "packageManager": "pnpm@11.7.0",
   "scripts": {
+    "cli": "node scripts/lingdian.mjs",
+    "mcp": "node scripts/lingdian.mjs mcp",
     "dev": "pnpm -r --parallel --filter @lingdian/api --filter @lingdian/admin --filter @lingdian/uniapp dev",
     "dev:api": "pnpm --filter @lingdian/api dev",
     "dev:admin": "pnpm --filter @lingdian/admin dev",
@@ -30,5 +32,9 @@
     "db:seed:merchant": "pnpm --filter @lingdian/api db:seed:merchant",
     "db:bootstrap:production": "pnpm --filter @lingdian/api db:bootstrap:production",
     "audit:prod": "pnpm audit --prod --audit-level high"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.0",
+    "zod": "3.25.76"
   }
 }

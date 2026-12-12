@@ -89,6 +89,7 @@ export async function createOrderFromCart(
     serviceMode: ServiceMode;
     storeId?: string;
     addressId?: string;
+    expectedAddressUpdatedAt?: string;
     clientRequestId?: string;
     remark?: string;
   } = { serviceMode: "takeaway" },
@@ -115,6 +116,8 @@ export async function createOrderFromCart(
         ? "dine_in"
         : "pickup",
     ...(options.serviceMode === "delivery" ? { addressId: options.addressId } : {}),
+    ...(options.serviceMode === "delivery" && options.expectedAddressUpdatedAt
+      ? { expectedAddressUpdatedAt: options.expectedAddressUpdatedAt } : {}),
     ...(remark ? { remark } : {}),
     paymentChannel: "cash",
     expectedPayableCents: Math.round(cart.totalAmount * 100),

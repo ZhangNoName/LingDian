@@ -12,7 +12,6 @@
       <CheckoutStoreCard
         v-else
         :store="store"
-        :pickup-time-text="checkoutModel.pickupTimeText"
         :service-mode="serviceMode"
         @select-mode="selectMode"
       />
@@ -21,8 +20,8 @@
         <AppActionButton size="small" variant="outline" @activate="loadAddresses">重试</AppActionButton>
       </view>
       <ContentSkeleton v-else-if="serviceMode === 'delivery' && addressesLoading" label="正在加载收货地址…" :count="1" />
-      <CheckoutAddressCard v-else-if="serviceMode === 'delivery'" :address="selectedAddress" @manage="manageAddresses" />
-      <CheckoutProductCard :items="checkoutModel.items" :disabled="submitting" @quantity="updateQuantity" />
+      <CheckoutAddressCard v-else-if="serviceMode === 'delivery'" :address="delivery.address" :issue="delivery.issue" @manage="manageAddresses" />
+      <CheckoutProductCard :items="cart.items" :disabled="submitting" @quantity="updateQuantity" />
       <view v-if="cartIssues.length" class="payment-note" role="alert">
         <view v-for="issue in cartIssues" :key="issue.id">
           <text>{{ issue.name }}：{{ issue.message }}</text>
@@ -40,13 +39,9 @@
           aria-label="订单备注"
         />
       </view>
-      <view v-if="store" class="payment-note">
-        <text class="payment-label">线下支付</text>
-        <text>请在下单后线下付款。小程序不支持线上支付。</text>
-      </view>
     </view>
     <template #footer>
-      <PayBar :amount="checkoutModel.amount" :disabled="!submitAllowed" :loading="submitting" @submit="submitOrder" />
+      <PayBar :amount="cart.totalAmount" :price-changed="priceChanged" :disabled="!submitAllowed" :loading="submitting" @submit="submitOrder" />
     </template>
   </Layout>
 </template>
@@ -68,7 +63,7 @@ import { getCartSummary, refreshCartFromMenu, setCartQuantity, type CartReviewIs
 import { RequestError } from "@/services/request";
 import { createOrderFromCart, MAX_ORDER_REMARK_LENGTH } from "@/services/orders";
 import { navigateBackOrRedirect, requireCustomerAuth } from "@/services/auth-navigation";
-import { canCheckout, canSubmitCheckout } from "@/services/checkout-state";
+import { canCheckout, canSubmitCheckout, reviewDeliveryAddress, type AddressSelection } from "@/services/checkout-state";
 import { addresses } from "@/services/addresses";
 import { buildServiceModeUrl, parseServiceMode } from "@/services/service-mode";
 import type { CartSummary } from "@/types/cart";
@@ -78,40 +73,32 @@ import type { UserAddress } from "@lingdian/contracts";
 const cart = ref<CartSummary>(getCartSummary());
 const cartIssues = ref<CartReviewIssue[]>([]);
 const serviceMode = ref<ServiceMode>("takeaway");
-const addressList = ref<UserAddress[]>([]);
+const addressList = ref<UserAddress[]>();
 const addressesLoading = ref(false);
 const addressError = ref("");
-const selectedAddressId = ref("");
-const selectedAddress = computed(() => addressList.value.find((address) => address.id === selectedAddressId.value));
+const selectedAddress = ref<AddressSelection>();
+const delivery = computed(() => reviewDeliveryAddress(selectedAddress.value, addressList.value));
 const store = ref<StoreSummary | null>(peekMenu()?.store ?? null);
 const storeError = ref("");
 const storeVerified = ref(false);
 const remark = ref("");
 const submitting = ref(false);
+const priceChanged = computed(() => cartIssues.value.some(issue => !issue.unavailable));
 const submitAllowed = computed(() => storeVerified.value && !cartIssues.value.some(issue => issue.unavailable) && canSubmitCheckout({
   itemCount: cart.value.itemCount,
   serviceMode: serviceMode.value,
-  addressId: selectedAddress.value?.id,
+  addressId: delivery.value.address?.id,
   store: store.value,
-}));
-const checkoutModel = computed(() => ({
-  pickupTimeText: "",
-  items: cart.value.items,
-  addOns: [],
-  amount: {
-    goodsAmount: cart.value.totalAmount,
-    discountAmount: 0,
-    couponAmount: 0,
-    payableAmount: cart.value.totalAmount,
-  },
 }));
 
 watch(() => customerAuth.getUser()?.userId, (_userId, previous) => {
   if (!previous) return;
   cart.value = getCartSummary();
   cartIssues.value = [];
-  addressList.value = [];
-  selectedAddressId.value = "";
+  ++addressRequest;
+  addressesLoading.value = false;
+  addressList.value = undefined;
+  selectedAddress.value = undefined;
   remark.value = "";
   addressError.value = "";
 });
@@ -129,7 +116,7 @@ onShow(async () => {
     uni.redirectTo({ url: "/pages/order/order" });
     return;
   }
-  addressList.value = [];
+  addressList.value = undefined;
   await refreshCheckout();
 });
 
@@ -172,7 +159,7 @@ let addressRequest = 0;
 async function loadAddresses() {
   const request = ++addressRequest;
   addressesLoading.value = true;
-  addressList.value = [];
+  addressList.value = undefined;
   addressError.value = "";
   try {
     const list = await addresses.list();
@@ -202,7 +189,8 @@ async function submitOrder() {
     const order = await createOrderFromCart(cart.value, {
       storeId: store.value.id,
       serviceMode: serviceMode.value,
-      addressId: selectedAddress.value?.id,
+      addressId: delivery.value.address?.id,
+      expectedAddressUpdatedAt: delivery.value.address?.updatedAt,
       remark: remark.value,
     });
     cart.value = getCartSummary();
@@ -231,7 +219,7 @@ function manageAddresses() {
   uni.navigateTo({
     url: "/pages/address/address?select=1",
     events: {
-      addressSelected: (id: string) => { selectedAddressId.value = id; },
+      addressSelected: (selection: AddressSelection) => { selectedAddress.value = selection; },
     },
   });
 }
@@ -277,11 +265,6 @@ function manageAddresses() {
   gap: 8rpx;
   color: var(--ld-mini-text-muted);
   font-size: var(--ld-font-base);
-}
-
-.payment-label {
-  color: var(--ld-mini-text);
-  font-weight: 700;
 }
 
 .store-state {

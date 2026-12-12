@@ -4,6 +4,7 @@ import { CircleAlert, CircleCheck, CircleX, EyeIcon, History, Pencil } from '@li
 import { Badge } from '@lingdian/console-ui/badge'
 import TableAction from '@/components/table/TableAction.vue'
 import { Table } from '@lingdian/console-ui/table'
+import { useMediaQuery } from '@vueuse/core'
 import { useLocale } from '@/i18n/locale'
 import { useLifecycleLocale } from '../lifecycle/locale'
 import { en, zh, type MessageKey } from '../messages'
@@ -18,6 +19,7 @@ const { locale } = useLocale(),
   { t: lt } = useLifecycleLocale(),
   { t: mt } = useMaterialLocale()
 const t = (key: MessageKey) => (locale.value === 'en-US' ? en : zh)[key]
+const desktop = useMediaQuery('(min-width: 48rem)')
 const statusKey: Record<InventoryStatus, MessageKey> = { HEALTHY: 'healthy', LOW: 'low', OUT: 'out' }
 const statusIcon = { HEALTHY: CircleCheck, LOW: CircleAlert, OUT: CircleX }
 const statusColor = { HEALTHY: 'text-emerald-600', LOW: 'text-amber-600', OUT: 'text-destructive' }
@@ -26,7 +28,7 @@ const date = (value: string) =>
   new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value))
 </script>
 <template>
-  <Table framed container-class="mx-4 mt-4 hidden md:block" tabindex="0" :aria-label="t('inventory')" class="border-collapse text-start">
+  <Table v-if="desktop" framed container-class="mx-4 mt-4" tabindex="0" :aria-label="t('inventory')" class="border-collapse text-start">
     <thead>
       <tr>
         <th>{{ t('name') }}</th>
@@ -84,7 +86,7 @@ const date = (value: string) =>
       </tr>
     </tbody>
   </Table>
-  <ul class="table-scroll grid gap-3 p-4 md:hidden">
+  <ul v-else class="table-scroll grid gap-3 p-4" :aria-label="t('inventory')">
     <li v-for="item in items" :key="item.id" class="grid min-w-0 gap-3 border p-3 text-sm">
       <div class="flex flex-wrap items-start justify-between gap-2">
         <span class="break-words font-medium">{{ item.name }}</span><span class="text-xs text-muted-foreground">{{

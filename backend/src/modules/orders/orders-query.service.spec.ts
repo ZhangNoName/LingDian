@@ -63,6 +63,7 @@ test('merchant list and detail expose current manual transitions from the order 
   };
   const orders = [
     baseOrder,
+    { ...baseOrder, id: 'expired-cash', stockExpiresAt: new Date(0) },
     { ...baseOrder, id: 'online', paymentChannel: 'WECHAT' },
     { ...baseOrder, id: 'active', paymentChannel: 'WECHAT', paymentIntents: [{ id: 'attempt' }] },
     { ...baseOrder, id: 'paid', status: 'PAID' },
@@ -87,6 +88,7 @@ test('merchant list and detail expose current manual transitions from the order 
   const page = await service.getOrders({ page: 1, pageSize: 20 }, scope);
   assert.deepEqual(page.items.map(order => order.allowed_statuses), [
     ['PAID', 'TIMED_OUT', 'CANCELLED', 'FAILED'],
+    ['TIMED_OUT', 'CANCELLED', 'FAILED'],
     ['TIMED_OUT', 'CANCELLED', 'FAILED'],
     [],
     ['PREPARING', 'READY', 'COMPLETED', 'REFUNDING', 'REFUNDED'],

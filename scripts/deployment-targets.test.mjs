@@ -66,7 +66,7 @@ test('API operations join the private Compose network', async () => {
   for (const service of ['api', 'migrate', 'bootstrap']) {
     assert.match(compose, new RegExp(`\\n  ${service}:[\\s\\S]*?\\n    networks: \\[lingdian\\]`));
   }
-  assert.match(compose, /networks:\n  lingdian:\n    name: \$\{COMPOSE_NETWORK:-lingdian\}/);
+  assert.match(compose, /networks:\r?\n  lingdian:\r?\n    name: \$\{COMPOSE_NETWORK:-lingdian\}/);
 });
 
 test('API deployment gates use primary-store readiness', async () => {
